@@ -4689,3 +4689,23 @@ zawiera (to jego własne zamówienie, weryfikowany adres).
 **Konsekwencje.** W ścieżce pojawia się trzeci host. `sslmode=disable` zostaje bez zmian (Chat - 90): odcinek mydevil → Railway jest nieszyfrowany, tak jak dotąd odcinek smarthost → Railway, a odcinek smarthost → mydevil szyfruje SSH. Narzędzia lokalne na Macu (`sql.py`) dalej nie dochodzą do Railway, bo sieć Karola też blokuje te adresy. To osobna sprawa. Zgoda mydevil na stały tunel (odpowiedź z 2026-09-23, CHAT-T-193 §1) dotyczyła tunelu do ich PostgreSQL. Nie sprawdzono, czy obejmuje przekazanie do hosta zewnętrznego.
 
 **Wyjście.** Powrót na trasę bezpośrednią (`DATABASE_URL` := `DATABASE_URL_DIRECT`, wyłączenie strażnika), gdy `railway_monitor` pokaże `railway_tcp OK` nieprzerwanie przez 24 h. Decyzja Karola.
+
+---
+
+### ADR-142: Model czatu wybierany ewaluacją na wzorcu `ok`, warunkowe przejście na Claude Sonnet 5.5
+
+**Data:** 2026-11-30 | **Autor:** architekt | **Status:** przyjęte (decyzje Karola Q236b, Q237a, Q238a, 2026-11-30)
+**Kontekst:** karta Chat - 156, realizacja CHAT-T-197. Powiązane: ADR-051 (rejestr modeli i cennik), ADR-139 (Sonnet 5, adaptive thinking), ADR-089 (STOP przed produkcją).
+
+**Stan, pomiary 2026-11-30.** Model produkcyjny ustawia panel: `divechat_settings` ma `model_primary = claude-sonnet-5`, `model_escalation = claude-opus-4-7`, `reasoning_effort = minimal`. `ANTHROPIC_MODEL` w `.env` jest wyłącznie fallbackiem, gdy panel nie wskazuje modelu (`AIProviderFactory`, metoda `resolveProviderName`). `divechat_model_pricing` trzyma dla `claude-sonnet-5` stawki 3 / 15 / 0,30 / 3,75 USD za MTok (wejście / wyjście / odczyt cache / zapis cache), cennik Anthropic podaje 2 / 10 / 0,20 / 2,50 (platform.claude.com/docs/en/about-claude/pricing, odczyt 2026-11-30). Sumy tokenów 914 rozmów z `model_used = claude-sonnet-5` (2026-06-22 do 2026-11-18): wejście 16 882 517, wyjście 1 288 145, odczyt cache 258 295 941, zapis cache 76 796 997. Przeliczone skryptem według cennika: Sonnet 5 290,30 USD, Sonnet 5.5 264,47 USD, Haiku 5.5 14,51 USD, przy założeniu tej samej liczby tokenów. Zapis cache to 66% kosztu Sonnet 5.
+
+**Decyzja.**
+1. Zmiana modelu wynika z ewaluacji offline na rozmowach z `divechat_conversation_review.verdict = 'ok'`. Kandydata porównujemy z ponownym przebiegiem obecnego modelu w tym samym oknie czasu, nie z archiwalną odpowiedzią, bo ceny, stany i katalog sklepu zmieniły się od archiwum.
+2. Kolejność (Q238a): najpierw Claude Sonnet 5.5. Jeśli nie jest gorszy od Sonnet 5, panel przełączamy przed ponownym włączeniem czatu. Przełączenie zatwierdza Karol po raporcie. Następnie Claude Haiku 5.5 i gpt-6-luna (Q236b) na nowej linii bazowej.
+3. Cennik Sonnet 5 poprawiamy, a nowe modele dopisujemy migracją SQL z rollbackiem, wzorem `sql/043` (Q237a).
+4. Ewaluacja nie zapisuje rozmów ani zużycia do produkcyjnych tabel czatu.
+5. Sędzia ewaluacji to istniejąca warstwa `_redteam/tools/judges.py` (W1, rubryka `w1_default_v1`), uzupełniona kontrolami deterministycznymi produktów i cen. Zgodność W1 z werdyktami Karola: kappa 0,605 (`_redteam/reports/meta_eval_2026-05-27_v13.md`), poniżej celu 0,7, dlatego wynik sędziego czytamy razem z poziomem szumu (podwójny przebieg linii bazowej) i z mutantem.
+
+**Odrzucone.** Przełączenie bez testu (Q238b): zysk około 9%, nieznane zachowanie modelu przy narzędziach. `replay.py`: idzie przez produkcyjne `/api/chat` z modelem z panelu, nie wybiera modelu.
+
+**Konsekwencje.** Enum `AIModel` i panel pokażą trzy nowe modele od wdrożenia. Koszty w panelu dla Sonnet 5 spadną o jedną trzecią, bo dotąd liczono je według nieaktualnej stawki. Historycznego `estimated_cost` nie przeliczamy.
