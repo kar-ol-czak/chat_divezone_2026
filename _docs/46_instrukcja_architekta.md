@@ -25,6 +25,7 @@ ich treści — kopia rozjeżdża się cicho (to jest zasada projektu, nie styli
 | pisanie tasku dla CC | `_instances/{nazwa}/tasks/` | konwencja: `CHAT-T-NNN_INSTANCJA_opis.md` |
 | uruchomić CC, recenzję Codex/AGY z sesji | **§7 tego pliku** | komendy w tle przez DC, odbiór, `--resume` po „deployuj”. Karol nie przekleja promptów |
 | „wczytaj prompt startowy", start sesji | **`_docs/47`** | treść instrukcji projektu (rola, adresy, dyscyplina). Karol wkleja tylko odsyłacz. Aktualizuje **architekt** |
+| optymalizacja kosztu i jakości czatu, wybór modelu, skracanie instrukcji | **`_docs/48`** | wyniki panelu ekspertów 2026-12-01: zgodności, rozbieżności, model kosztu, plan zadań. Pakiet danych: CHAT-T-201 |
 | dobór rozmiaru skafandra, „bot nie dobiera rozmiaru" | `standalone/src/Tools/SizeRecommender.php` + `_docs/44` PUŁAPKI | dane w **MySQL** `divezone_attr_size_charts` / `_chart_rows` / `_product_chart` (NIE Railway, NIE `divechat_size_*` — te są martwe od CHAT-T-103). Algorytm = **przecięcie wymiarów**, wszystkie równocenne (CHAT-T-161, ADR-032 aneks 1 w projekcie atrybutów). Chart identyfikuje `product_id`, fallback `brand`+`gender`+`chart_type`+`category_hint` |
 
 **Reguła pierwszeństwa:** gdy `_docs/02`, `_docs/04` lub `CLAUDE.md` mówią co innego
