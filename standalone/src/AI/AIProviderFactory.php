@@ -18,7 +18,7 @@ use DiveChat\Enum\AIModel;
  * tego samego providera w jednym requeście (np. tool loop, primary → escalation)
  * nie tworzyły nowych Guzzle Clientów.
  */
-final class AIProviderFactory
+final class AIProviderFactory implements AIProviderFactoryInterface
 {
     private ?ClaudeProvider $claude = null;
     private ?OpenAIProvider $openai = null;

@@ -36,12 +36,17 @@ final class ClaudeProvider implements AIProviderInterface
     private readonly string $model;
     private readonly int $maxTokens;
 
-    public function __construct()
+    /**
+     * @param ?Client $http CHAT-T-197: klient wstrzykiwany przez ewaluację modeli
+     *   (liczenie prób i rezerwacja budżetu przed każdym żądaniem). Produkcja nie
+     *   podaje nic — konfiguracja klienta bez zmian.
+     */
+    public function __construct(?Client $http = null)
     {
         $this->apiKey = Config::getRequired('ANTHROPIC_API_KEY');
         $this->model = Config::get('ANTHROPIC_MODEL', 'claude-sonnet-4-6');
         $this->maxTokens = (int) Config::get('AI_MAX_TOKENS', '4096');
-        $this->http = new Client([
+        $this->http = $http ?? new Client([
             'base_uri' => 'https://api.anthropic.com/',
             'timeout' => 30,
         ]);
@@ -103,8 +108,28 @@ final class ClaudeProvider implements AIProviderInterface
 
         $response = $this->requestWithRetry('POST', 'v1/messages', $requestOptions);
 
-        $data = json_decode($response->getBody()->getContents(), true);
-        return $this->parseResponse($data);
+        $raw = $response->getBody()->getContents();
+        $data = json_decode($raw, true);
+        return $this->parseResponse($data, self::decodeContentBlocks($raw));
+    }
+
+    /**
+     * CHAT-T-197: bloki `content` odpowiedzi zdekodowane jako obiekty, nie tablice.
+     *
+     * Odsyłamy je w pętli narzędzi bajt w bajt tak, jak przyszły. Dekodowanie do
+     * tablic asocjacyjnych zamieniłoby pusty obiekt `{}` (np. `input` narzędzia bez
+     * argumentów) na `[]`, a Anthropic odrzuca `input` niebędący obiektem.
+     *
+     * @return list<mixed>
+     */
+    private static function decodeContentBlocks(string $raw): array
+    {
+        $decoded = json_decode($raw);
+        if (!is_object($decoded) || !isset($decoded->content) || !is_array($decoded->content)) {
+            return [];
+        }
+
+        return $decoded->content;
     }
 
     /**
@@ -266,9 +291,23 @@ final class ClaudeProvider implements AIProviderInterface
 
     /**
      * Formatuje wiadomość asystenta z tool_calls na format Claude.
+     *
+     * CHAT-T-197 (ADR-142 nota 1): wiadomość z bieżącej tury niesie `provider_content`
+     * — surowe bloki odpowiedzi w kolejności z API, łącznie z blokami `thinking`
+     * i ich podpisem (także pustymi przy display=omitted). Odsyłamy je 1:1: Anthropic
+     * wymaga, by w pętli narzędzi bloki thinking wróciły kompletne i niezmienione.
+     * Historia z bazy nie ma `provider_content` (nie utrwalamy thinking) — dla niej
+     * składamy wiadomość jak dotąd, z tekstu i tool_calls.
      */
     private function formatAssistantMessage(array $msg): array
     {
+        if (!empty($msg['provider_content']) && is_array($msg['provider_content'])) {
+            return [
+                'role' => 'assistant',
+                'content' => $msg['provider_content'],
+            ];
+        }
+
         $content = [];
 
         if (!empty($msg['content'])) {
@@ -337,8 +376,10 @@ final class ClaudeProvider implements AIProviderInterface
 
     /**
      * Parsuje odpowiedź Claude na ujednolicony AIResponse.
+     *
+     * @param list<mixed> $providerContent surowe bloki `content` (patrz decodeContentBlocks)
      */
-    private function parseResponse(array $data): AIResponse
+    private function parseResponse(array $data, array $providerContent = []): AIResponse
     {
         $content = null;
         $toolCalls = [];
@@ -366,6 +407,8 @@ final class ClaudeProvider implements AIProviderInterface
                 'cache_read_tokens' => (int) ($usage['cache_read_input_tokens'] ?? 0),
                 'cache_creation_tokens' => (int) ($usage['cache_creation_input_tokens'] ?? 0),
             ],
+            providerContent: $providerContent,
+            stopReason: isset($data['stop_reason']) ? (string) $data['stop_reason'] : null,
         );
     }
 }

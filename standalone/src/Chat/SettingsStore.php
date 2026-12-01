@@ -18,7 +18,7 @@ use DiveChat\Exception\DbUnavailableException;
  * (set/delete) sa write-through (odswiezaja cache po sukcesie); gdy baza pada,
  * zapis legalnie rzuca (admin widzi blad — nie udajemy udanego zapisu).
  */
-final class SettingsStore
+final class SettingsStore implements SettingsSourceInterface
 {
     private const TTL = 300;
 

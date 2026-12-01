@@ -12,6 +12,10 @@ enum AIModel: string
 {
     // Claude
     case CLAUDE_OPUS_47 = 'claude-opus-4-7';
+    // CHAT-T-197 (ADR-142): kandydaci ewaluacji. Wpis w enumie NIE przełącza produkcji —
+    // model wybiera panel (divechat_settings.model_primary).
+    case CLAUDE_SONNET_55 = 'claude-sonnet-5-5';
+    case CLAUDE_HAIKU_55 = 'claude-haiku-5-5';
     case CLAUDE_SONNET_5 = 'claude-sonnet-5';
     case CLAUDE_SONNET_46 = 'claude-sonnet-4-6';
     case CLAUDE_HAIKU_45 = 'claude-haiku-4-5';
@@ -28,6 +32,8 @@ enum AIModel: string
     {
         return match ($this) {
             self::CLAUDE_OPUS_47,
+            self::CLAUDE_SONNET_55,
+            self::CLAUDE_HAIKU_55,
             self::CLAUDE_SONNET_5,
             self::CLAUDE_SONNET_46,
             self::CLAUDE_HAIKU_45 => 'claude',
@@ -49,6 +55,8 @@ enum AIModel: string
     {
         return match ($this) {
             self::CLAUDE_OPUS_47 => 'Claude Opus 4.7',
+            self::CLAUDE_SONNET_55 => 'Claude Sonnet 5.5',
+            self::CLAUDE_HAIKU_55 => 'Claude Haiku 5.5',
             self::CLAUDE_SONNET_5 => 'Claude Sonnet 5',
             self::CLAUDE_SONNET_46 => 'Claude Sonnet 4.6',
             self::CLAUDE_HAIKU_45 => 'Claude Haiku 4.5',
@@ -77,10 +85,18 @@ enum AIModel: string
      * Na tych modelach `thinking: {type: enabled, budget_tokens: N}` jest ODRZUCANE
      * błędem HTTP 400 — sterujemy `thinking: {type: adaptive}` + `output_config.effort`.
      * Starsze modele (Sonnet 4.6, Haiku 4.5, Opus 4.7) zostają na budget_tokens.
+     *
+     * CHAT-T-197: Sonnet 5.5 i Haiku 5.5 tak samo — `enabled` + budget_tokens = 400,
+     * thinking adaptive, effort low/medium/high/xhigh/max (bez `minimal`, mapowanie
+     * minimal→low w mapEffortToProviderValue). Źródło: platform.claude.com/docs/en/
+     * build-with-claude/thinking (tabela „Configuring thinking") i .../effort, odczyt 2026-12-01.
      */
     public function supportsAdaptiveThinking(): bool
     {
-        return $this === self::CLAUDE_SONNET_5;
+        return match ($this) {
+            self::CLAUDE_SONNET_5, self::CLAUDE_SONNET_55, self::CLAUDE_HAIKU_55 => true,
+            default => false,
+        };
     }
 
     /**
@@ -88,10 +104,16 @@ enum AIModel: string
      * błędem HTTP 400 na KAŻDYM żądaniu. Bezpiecznik niezależny od
      * supportsTemperature() — ta mówi „model rozumie temperaturę", ta mówi
      * „wysłanie temperatury zabije żądanie".
+     *
+     * CHAT-T-197: Sonnet 5.5 i Haiku 5.5 odrzucają niedomyślne temperature/top_p/top_k
+     * błędem 400 (platform.claude.com/docs/en/build-with-claude/thinking, odczyt 2026-12-01).
      */
     public function rejectsNonDefaultTemperature(): bool
     {
-        return $this === self::CLAUDE_SONNET_5;
+        return match ($this) {
+            self::CLAUDE_SONNET_5, self::CLAUDE_SONNET_55, self::CLAUDE_HAIKU_55 => true,
+            default => false,
+        };
     }
 
     /**

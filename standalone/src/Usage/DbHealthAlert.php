@@ -37,7 +37,7 @@ use DiveChat\Database\PostgresConnection;
  * dluzszej awarii PG). [DB-DOWN] w error_log poszedl PRZED probie
  * INSERT -> sygnal jest, mail tylko gdy dedup zadzialal.
  */
-final class DbHealthAlert
+final class DbHealthAlert implements DbFailureAlerterInterface
 {
     /** MySQL driver-specific codes (errorInfo[1]) interpretowane jako awaria polaczenia. */
     private const MYSQL_CONNECTION_CODES = [

@@ -13,7 +13,7 @@ use DiveChat\Database\PostgresConnection;
  * loguje 1-N razy per turn użytkownika. Agregaty na poziomie rozmowy są atomic
  * przez `UPDATE ... SET col = col + :delta`.
  */
-final class UsageLogger
+final class UsageLogger implements UsageSinkInterface
 {
     public function __construct(
         private readonly PostgresConnection $db,

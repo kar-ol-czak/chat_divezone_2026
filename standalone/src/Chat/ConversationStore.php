@@ -11,7 +11,7 @@ use DiveChat\Database\PostgresConnection;
 /**
  * Zapis i odczyt rozmów z divechat_conversations (PostgreSQL).
  */
-final class ConversationStore
+final class ConversationStore implements ConversationStoreInterface
 {
     private readonly PostgresConnection $db;
 

@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace DiveChat\Chat;
 
-use DiveChat\AI\AIProviderFactory;
+use DiveChat\AI\AIProviderFactoryInterface;
 use DiveChat\AI\AIResponse;
 use DiveChat\AI\ConversationCost;
 use DiveChat\AI\ToolCall;
-use DiveChat\AI\UsageLogger;
+use DiveChat\AI\UsageSinkInterface;
 use DiveChat\Config;
 use DiveChat\Enum\AIModel;
 use DiveChat\Tools\ToolRegistry;
-use DiveChat\Usage\DbHealthAlert;
+use DiveChat\Usage\DbFailureAlerterInterface;
 
 /**
  * Orkiestrator czatu.
@@ -36,13 +36,21 @@ final class ChatService
     // bieżącej tury (model może jeszcze operować na świeżym wyniku narzędzia).
     private const KEEP_FULL_TOOL_RESULTS = 6;
 
+    /**
+     * CHAT-T-197 (ADR-142 nota 1): zależności zapisujące są typowane interfejsami,
+     * żeby ewaluacja modeli mogła przejść PEŁNĄ ścieżką handle() bez zapisu do tabel
+     * czatu i bez maili. Produkcja (public/index.php) podaje te same klasy co dotąd:
+     * AIProviderFactory, ConversationStore, SettingsStore, UsageLogger, DbHealthAlert,
+     * a obserwatora nie podaje wcale — zachowanie bez zmian.
+     */
     public function __construct(
-        private readonly AIProviderFactory $providerFactory,
+        private readonly AIProviderFactoryInterface $providerFactory,
         private readonly ToolRegistry $toolRegistry,
-        private readonly ConversationStore $conversationStore,
-        private readonly SettingsStore $settingsStore,
-        private readonly UsageLogger $usageLogger,
-        private readonly DbHealthAlert $dbHealthAlert,
+        private readonly ConversationStoreInterface $conversationStore,
+        private readonly SettingsSourceInterface $settingsStore,
+        private readonly UsageSinkInterface $usageLogger,
+        private readonly DbFailureAlerterInterface $dbHealthAlert,
+        private readonly ?ToolLoopObserver $observer = null,
     ) {}
 
     /**
@@ -211,6 +219,13 @@ final class ChatService
             $totalUsage['input_tokens'] += $response->usage['input_tokens'];
             $totalUsage['output_tokens'] += $response->usage['output_tokens'];
 
+            $this->observer?->onProviderResponse(
+                $i,
+                $response,
+                $iterLatencyMs,
+                (string) ($aiOptions['model_override'] ?? ''),
+            );
+
             // Znormalizuj tool_calls dla telemetrii i divechat_messages.
             $toolCallsNormalized = $response->hasToolCalls()
                 ? array_map(
@@ -267,12 +282,19 @@ final class ChatService
             // Status: wyszukiwanie
             $emit('Przeszukuję ofertę nurkową — chwilka...');
 
-            // Dodaj odpowiedź asystenta z tool calls do historii
-            $messages[] = [
+            // Dodaj odpowiedź asystenta z tool calls do historii.
+            // CHAT-T-197: `provider_content` = surowe bloki odpowiedzi (z thinking i podpisem),
+            // które ClaudeProvider odsyła 1:1 w następnej iteracji. Przed zapisem rozmowy
+            // klucz jest usuwany przy serializacji $newMessages — bloków thinking nie utrwalamy.
+            $assistantLoopMsg = [
                 'role' => 'assistant',
                 'content' => $response->content,
                 'tool_calls' => $response->toolCalls,
             ];
+            if ($response->providerContent !== []) {
+                $assistantLoopMsg['provider_content'] = $response->providerContent;
+            }
+            $messages[] = $assistantLoopMsg;
 
             // Wykonaj każde narzędzie
             foreach ($response->toolCalls as $toolCall) {
@@ -282,6 +304,8 @@ final class ChatService
                 $result = $this->executeTool($toolCall->name, $toolCall->arguments);
                 $toolElapsed = (microtime(true) - $toolStart) * 1000;
                 $timings['tool_ms'] += $toolElapsed;
+
+                $this->observer?->onToolExecuted($i, $toolCall, $result, $toolElapsed);
 
                 // CHAT-T-041: wyciągnij embedding_ms z search_debug (jeśli tool je raportuje).
                 // Nie odejmujemy od tool_ms — embedding jest podzbiorem (informacyjny rozkład).
@@ -366,6 +390,7 @@ final class ChatService
 
         // Serializuj tool_calls w nowych wiadomościach
         $newMessages = array_map(function (array $m) {
+            unset($m['provider_content']); // CHAT-T-197: bloki thinking tylko w pamięci tej tury
             if (!empty($m['tool_calls'])) {
                 $m['tool_calls'] = array_map(fn($tc) => [
                     'id' => $tc->id,
