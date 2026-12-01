@@ -4717,3 +4717,10 @@ zawiera (to jego własne zamówienie, weryfikowany adres).
 - Kryterium (Q240b): niegorszość przy marginesie 3 punktów procentowych. Różnica odsetka poprawnych odpowiedzi kandydat minus linia bazowa, sparowana po rozmowie, 95% przedział ufności z bootstrapu klastrowanego po rozmowie. Kandydat nie jest gorszy, gdy dolna granica przedziału przekracza -3 pkt proc. Wynik liczy CC, decyzję o przełączeniu podejmuje Karol.
 - Wymóg Karola: wszystkie pomiary jawne w raporcie oraz opis zachowania każdego modelu.
 - Ewaluacja wymaga zmian w kodzie produkcyjnym: rejestr narzędzi bez narzędzi wysyłających (np. `ResendOrderInfo` wysyła mail do klienta), wstrzykiwalny magazyn rozmów i zużycia w `ChatService`, odsyłanie bloków `thinking` bez zmian w pętli narzędzi `ClaudeProvider` (wymóg dokumentacji Sonnet 5.5, obecny kod je odrzuca, zmiana obejmuje też produkcyjny Sonnet 5). Po każdym wgraniu PHP obowiązuje deklaracja plików dla Sentinela (`CLAUDE.md`).
+
+**Nota 2 (2026-12-01, architekt, po recenzji Codex v2 i decyzjach Karola Q242a, Q243b).**
+- Werdykt Karola jest jeden na rozmowę (`UNIQUE(conversation_id)`, `sql/037`), więc kalibracja sędziego i wynik główny są na poziomie rozmowy. Reguła agregacji tur ustalana przed kalibracją, ta sama w teście.
+- Wynik główny: odsetek poprawnych rozmów w próbce recenzowanej, waga 1 na rozmowę. Trzy wyniki testu: niegorszy, gorszy, nierozstrzygający. Warstwy, poziom tur, losowa próbka 40 najnowszych rozmów i tryb ciągły (15 najdłuższych rozmów) są informacyjne.
+- Tryb główny to ewaluacja następnej tury z historią archiwalną. Wnioski o prowadzeniu całych rozmów tylko z zastrzeżeniem i z trybu ciągłego.
+- Q243b: przy każdym wyniku, także nierozstrzygającym, o przełączeniu decyduje Karol przy STOP-2 na podstawie pełnych liczb.
+- Sędzia bez notatki i werdyktu recenzji, zamrożony, ze sprawdzeniem spójności z samym sobą. Ceny sprawdzane względem zapisanego wyniku narzędzia z tego samego przebiegu.

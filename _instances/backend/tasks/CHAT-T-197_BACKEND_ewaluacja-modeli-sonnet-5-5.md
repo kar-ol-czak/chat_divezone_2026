@@ -1,8 +1,8 @@
 ═══ CHAT-T-197 · BACKEND · ewaluacja Claude Sonnet 5.5 i Haiku 5.5 na tle Sonnet 5, korekta cennika ═══
 
-# CHAT-T-197 (wersja 2) — który model Claude ma obsługiwać czat
+# CHAT-T-197 (wersja 3) — który model Claude ma obsługiwać czat
 
-Autor: architekt. Wersja 1: 2026-11-30, wersja 2: 2026-12-01, po recenzji Codex (13 uwag, `_CC_BIEGI_CHAT/REVIEW_CHAT-T-197/codex_1.md`). Karta: Chat - 156. Decyzje Karola: Q236b, Q237a, Q238a, Q239b, Q240b. ADR-142 z notą 1.
+Autor: architekt. Wersja 1: 2026-11-30, wersja 2: 2026-12-01 po recenzji Codex (`_CC_BIEGI_CHAT/REVIEW_CHAT-T-197/codex_1.md`), wersja 3: 2026-12-01 po recenzji v2 (`codex_2.md`, uwagi 1-7 wprowadzone). Karta: Chat - 156. Decyzje Karola: Q236b, Q237a, Q238a, Q239b, Q240b, Q242a, Q243b. ADR-142 z notami 1 i 2.
 Zlecenie ma 12 kroków (KROK 0 do KROK 11). Brak któregoś kroku = zlecenie niekompletne, zatrzymaj się i zgłoś.
 
 ## 1. Stan (pomiary architekta, repo 26e7514)
@@ -10,7 +10,8 @@ Zlecenie ma 12 kroków (KROK 0 do KROK 11). Brak któregoś kroku = zlecenie nie
 - Model produkcyjny ustawia panel: `divechat_settings` → `model_primary = claude-sonnet-5`, `model_escalation = claude-opus-4-7`, `reasoning_effort = minimal`, `max_tokens = 1536`, `temperature = 0.6`. `ANTHROPIC_MODEL` w `.env` to fallback (`AIProviderFactory`, `resolveProviderName`). Panel bierze listę modeli z backendu (`AIModel::grouped()`), moduł PS nie ma listy na sztywno.
 - Czat jest włączony dla wszystkich od 2026-12-01 13:24 (CHAT-T-199). Każda zmiana w `ChatService` i `ClaudeProvider` działa od razu na klientach.
 - Enum `AIModel` nie zna `claude-sonnet-5-5` ani `claude-haiku-5-5`. `divechat_model_pricing` ma dla `claude-sonnet-5` stawki 3 / 15 / 0,30 / 3,75, cennik Anthropic podaje 2 / 10 / 0,20 / 2,50. Wzorzec migracji: `sql/043_claude_sonnet_5_pricing.sql` + `_rollback.sql`.
-- Recenzje Karola (`divechat_conversation_review.verdict`): `ok` 76, `problem_rozwiazany` 94, `problem_do_rozwiazania` 53, NULL reszta.
+- Recenzje Karola (`divechat_conversation_review.verdict`): `ok` 76, `problem_rozwiazany` 94, `problem_do_rozwiazania` 53, NULL reszta. Werdykt jest JEDEN na rozmowę (`UNIQUE(conversation_id)`, `sql/037`), nie na turę.
+- `_diag_local/eval_models/` NIE jest dziś ignorowany przez git (`git check-ignore` bez dopasowania, sprawdzone 2026-12-01).
 - Sonnet 5.5 według przewodnika migracji Anthropic: bloki `thinking` w pętli narzędzi trzeba odsyłać bez zmian, także puste z podpisem. `temperature`, `top_p`, `top_k` zwracają błąd. `budget_tokens` zwraca 400. Effort: `low`, `medium`, `high`, `xhigh`, `max`, bez `minimal`. Haiku 5.5: wyższa stawka (0,50 / 2,50) dla promptów powyżej 100 000 tokenów. Zweryfikuj w dokumentacji, podaj URL.
 - `ClaudeProvider` odrzuca bloki `thinking` przy budowaniu kolejnej iteracji pętli (recenzja Codex, uwaga 3). Sonnet 5 działa na tym kodzie w produkcji.
 - Rejestr narzędzi (`standalone/config/tools.php`) zawiera `ResendOrderInfo`, które uruchamia wysyłkę maila do klienta.
@@ -65,20 +66,22 @@ d) Rozkład tokenów promptu na pojedyncze żądanie dla Sonnet 5 (wejście + od
 
 ### KROK 5 — skrypt ewaluacji
 - `standalone/scripts/eval_models.php` (PHP 8.4 CLI). Argumenty: `--model`, `--sample PLIK`, `--out PLIK.jsonl`, `--max-usd`, `--variant` (mutant).
-- Próbka warstwowa, plik `--sample` budowany skryptem i zapisany: wszystkie `ok`, wszystkie `problem_rozwiazany`, wszystkie `problem_do_rozwiazania`. Warstwa w każdym rekordzie. Odrzucone rozmowy (np. puste, testowe z `[REPLAY]`, `[test`) z powodem w raporcie.
-- Na każdą turę użytkownika: historia = archiwalna historia do tej tury, pełna ścieżka `ChatService`, model primary podmieniony, reszta ustawień z panelu. Zapis na turę: odpowiedź, wywołania narzędzi z argumentami i wynikami (obserwator), id produktów, tokeny (wejście, wyjście, odczyt i zapis cache), koszt z progiem, czas (całość i API), eskalacja, błędy, liczba prób.
+- Próbka główna (recenzowana), plik `--sample` budowany skryptem i zapisany: wszystkie `ok`, wszystkie `problem_rozwiazany`, wszystkie `problem_do_rozwiazania`. Warstwa w każdym rekordzie. Odrzucone rozmowy (np. puste, testowe z `[REPLAY]`, `[test`) z powodem w raporcie.
+- Próbka uogólnienia: 40 losowych rozmów klientów z ostatnich 30 dni ruchu bez recenzji (ziarno w raporcie). Ocenia ją tylko sędzia i kontrole deterministyczne, nie wchodzi do testu niegorszości.
+- Tryb główny = ewaluacja następnej tury z historią archiwalną (teacher-forced): na każdą turę użytkownika historia = archiwalna historia do tej tury, pełna ścieżka `ChatService`, model primary podmieniony, reszta ustawień z panelu. Raport nazywa ten tryb wprost i nie przypisuje mu wniosków o całych rozmowach bez zastrzeżenia.
+- Tryb pomocniczy = ciągłe odtworzenie (Q242a): 15 najdłuższych rozmów (liczba tur użytkownika) z próbki głównej, archiwalne pytania klienta, ale historia asystenta z odpowiedzi tego samego modelu. Wynik jako analiza wrażliwości, osobno. Zapis na turę: odpowiedź, wywołania narzędzi z argumentami i wynikami (obserwator), id produktów, tokeny (wejście, wyjście, odczyt i zapis cache), koszt z progiem, czas (całość i API), eskalacja, błędy, liczba prób.
 - Twardy budżet: przed każdym żądaniem rezerwacja maksymalnego kosztu (max_tokens + szacunek promptu), ponowienia liczone. Przekroczenie = przerwanie biegu z zapisem stanu.
-- Wyniki surowe zawierają rozmowy klientów: `_diag_local/eval_models/` poza gitem (sprawdź `.gitignore`).
+- Wyniki surowe zawierają rozmowy klientów: dopisz `/_diag_local/eval_models/` do `.gitignore` i potwierdź `git check-ignore -v _diag_local/eval_models/test.jsonl` (wynik w raporcie).
 
 ### KROK 6 — ocena
 `_diag_local/chat_verification/eval_score.py`:
-1. Kontrole deterministyczne na turę: produkt wymieniony w odpowiedzi występuje w wynikach narzędzi tej tury, cena w odpowiedzi zgodna z ceną liczoną tym samym `MysqlProductEnrichmentService` co bot (waluta, VAT, promocje, tolerancja zaokrągleń), dostępność, błędy narzędzi, próby użycia atrap.
-2. Sędzia: nowa rubryka obsługi klienta w `_redteam/judge_prompts/` (nowy plik, wersja `_v1`), bez informacji, który model odpowiadał. Wejście: pytanie, historia, wyniki narzędzi tego przebiegu, odpowiedź. Archiwalna odpowiedź i notatka Karola tylko jako kontekst. Wyjście: poprawna tak/nie plus osie (trafność merytoryczna, zgodność z wynikami narzędzi, dopasowanie produktów, kompletność, język polski, ton) z uzasadnieniem. Modele sędziów z `judges.py` (lista dostępnych w KROK 1).
-3. Przed wysłaniem do sędziów usuń e-maile, telefony, numery zamówień.
-4. Kalibracja sędziego, ZANIM oceni kandydatów: archiwalne odpowiedzi z werdyktem `ok` kontra `problem_do_rozwiazania` (oryginalny model). Raport: kappa i trafność z 95% przedziałem ufności, macierz błędów, przykłady niezgodności.
+1. Kontrole deterministyczne na turę: produkt wymieniony w odpowiedzi występuje w wynikach narzędzi tej tury, cena i dostępność w odpowiedzi zgodne z ZAPISANYM wynikiem narzędzia z tego samego przebiegu (ceny liczy tam `MysqlProductEnrichmentService`, waluta, tolerancja zaokrągleń). Przy ocenie NIE odpytujesz ponownie MySQL. Do tego błędy narzędzi i próby użycia atrap.
+2. Sędzia: nowa rubryka obsługi klienta w `_redteam/judge_prompts/` (nowy plik, wersja `_v1`), bez informacji, który model odpowiadał. Ocena na DWÓCH poziomach: tura (osie: trafność merytoryczna, zgodność z wynikami narzędzi, dopasowanie produktów, kompletność, język polski, ton, z uzasadnieniem) i cała rozmowa (poprawna tak/nie). Regułę agregacji tur do rozmowy ustalasz i zapisujesz w raporcie PRZED kalibracją, ta sama reguła w kalibracji i w teście. Wejście: pytania, historia, wyniki narzędzi tego przebiegu, odpowiedzi. Bez notatki i werdyktu Karola. Archiwalna odpowiedź wolno podać tylko w ocenie kandydatów, jako kontekst. Modele sędziów z `judges.py` (lista dostępnych w KROK 1). Sędzia zamrożony: model, wersja promptu i parametry zapisane w raporcie, bez zmian w trakcie biegu.
+3. Przed wysłaniem do sędziów usuń dane osobowe: e-maile, telefony, nazwiska, adresy, kody pocztowe, numery zamówień i przesyłek, identyfikatory klienta i sesji, parametry w URL (np. link śledzenia z `OrderStatus`). Test redakcji na przykładach z raportu.
+4. Kalibracja sędziego, ZANIM oceni kandydatów, na poziomie ROZMOWY: archiwalne rozmowy z werdyktem `ok` kontra `problem_do_rozwiazania` (oryginalny model). Raport: kappa i trafność z 95% przedziałem ufności, macierz błędów, przykłady niezgodności. Spójność sędziego: 10% rozmów ocenionych drugi raz, zgodność z samym sobą.
 5. Mutant: Sonnet 5 `--variant no-tools` na 10 rozmowach. Ocena MUSI pokazać pogorszenie (sędzia i kontrole deterministyczne). Jeśli nie pokaże: STOP, raport.
-6. Statystyka (ADR-142 nota 1): wynik binarny „poprawna” na turę, agregacja per rozmowa, różnica kandydat minus linia bazowa sparowana po rozmowie, 95% przedział ufności z bootstrapu klastrowanego po rozmowie (co najmniej 10 000 losowań, ziarno w raporcie). Niegorszość: dolna granica powyżej -3 pkt proc. To samo per warstwa i dla kontroli deterministycznych.
-7. Linia bazowa Sonnet 5 uruchomiona dwa razy: zgodność przebiegów jako miara zmienności, osobno od testu.
+6. Statystyka (ADR-142 noty 1 i 2). Wynik główny, ustalony z góry: odsetek poprawnych ROZMÓW w próbce głównej, każda rozmowa z wagą 1. Różnica kandydat minus linia bazowa sparowana po rozmowie, 95% przedział ufności z bootstrapu po rozmowach (co najmniej 10 000 losowań, ziarno w raporcie). Trzy możliwe wyniki: niegorszy (dolna granica powyżej -3 pkt proc.), gorszy (górna granica poniżej -3 pkt proc.), nierozstrzygający (przedział obejmuje -3). Warstwy, poziom tur, próbka uogólnienia, tryb ciągły i kontrole deterministyczne raportujesz jako wyniki informacyjne, nie bramki.
+7. Linia bazowa Sonnet 5 uruchomiona dwa razy: zgodność przebiegów jako miara zmienności. Z odsetka rozmów niezgodnych między tymi przebiegami policz PRZED biegiem kandydata oczekiwaną szerokość przedziału i napisz w raporcie, czy test ma szansę rozstrzygnąć przy marginesie 3 pkt proc.
 
 ### KROK 7 — kosztorys i STOP-1 (ADR-089)
 - Koszt: archiwalne tokeny próbki razy stawki (Sonnet 5 dwa razy, Sonnet 5.5, Haiku 5.5, mutant, test z KROK 3) plus kalibracja i ocena sędziów. Komenda liczenia w raporcie.
@@ -92,9 +95,9 @@ d) Rozkład tokenów promptu na pojedyncze żądanie dla Sonnet 5 (wejście + od
 - Migracja: `sql.py --write --file sql/044_...`, SELECT kontrolny cennika. `divechat_settings` przed i po bez zmian.
 
 ### KROK 9 — Etap A: Sonnet 5.5
-- Kalibracja sędziego, mutant, Sonnet 5 × 2, Sonnet 5.5. Ocena z KROK 6.
+- Kalibracja sędziego, mutant, Sonnet 5 × 2, Sonnet 5.5 w trybie głównym, tryb ciągły dla obu modeli, próbka uogólnienia dla obu modeli. Ocena z KROK 6.
 - Raport A w `_reports/CHAT-T-197_ewaluacja-modeli.md` (zawartość §5).
-- **STOP-2.** Pytanie do Karola: przełączyć `model_primary` na `claude-sonnet-5-5`? Bez „tak” nie zmieniasz `divechat_settings`.
+- **STOP-2.** Pytanie do Karola: przełączyć `model_primary` na `claude-sonnet-5-5`? Przy każdym z trzech wyników testu decyduje Karol na podstawie pełnych liczb (Q243b), CC nie rekomenduje przełączenia jako przesądzonego. Bez „tak” nie zmieniasz `divechat_settings`.
 
 ### KROK 10 — Etap B: Haiku 5.5
 - Po odpowiedzi: przy „tak” zmiana `model_primary` (SELECT przed i po) i `replay.py` kontrolny. Linia bazowa = model w panelu po decyzji, przy zmianie uruchom ją dwa razy.
@@ -108,7 +111,9 @@ d) Rozkład tokenów promptu na pojedyncze żądanie dla Sonnet 5 (wejście + od
 ## 5. Raport — co ma zawierać (wymóg Karola: wszystkie pomiary jawne)
 
 - Próbka: liczności per warstwa, odrzucone z powodem, okno dat.
-- Kalibracja sędziego: kappa, trafność, przedziały, macierz błędów, przykłady.
+- Kalibracja sędziego: kappa, trafność, przedziały, macierz błędów, przykłady, spójność sędziego z samym sobą, reguła agregacji tur.
+- Wynik główny: różnica z przedziałem i jeden z trzech wyników (niegorszy, gorszy, nierozstrzygający), oczekiwana szerokość przedziału policzona przed biegiem.
+- Tryb ciągły (15 rozmów) i próbka uogólnienia (40 rozmów) osobno, z opisem różnic wobec trybu głównego.
 - Per model i per warstwa: odsetek poprawnych, każda oś rubryki, kontrole deterministyczne (fabrykacje, ceny, dostępność, błędy narzędzi, próby atrap), różnica do linii bazowej z przedziałem, wynik testu niegorszości.
 - Zmienność: zgodność dwóch przebiegów linii bazowej.
 - Koszt: na turę, na rozmowę, suma, rozbicie na wejście, wyjście, odczyt i zapis cache, liczba żądań powyżej 100 000 tokenów. Przeliczenie na miesiąc przy ruchu z ostatnich 30 dni (podaj zapytanie).
