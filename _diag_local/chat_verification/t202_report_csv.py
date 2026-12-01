@@ -121,7 +121,76 @@ def main() -> int:
     write("10_krok2_haiku55_test.csv", ["effort", "rozmowa", "tura", "narzedzia", "zadania_api", "wejscie", "wyjscie", "odczyt_cache",
                                          "zapis_cache", "zadania_powyzej_100k", "koszt_usd", "czas_ms", "czas_api_ms", "znaki_odpowiedzi",
                                          "blad", "odpowiedzi_z_blokiem_thinking"], rows)
+    if (EVAL / "t202_det_mutant.json").exists():
+        annex_csv()
     print(f"zapisano {len(list(OUT.glob('*.csv')))} plików CSV w {OUT}")
+
+
+RUNS = {"low_main": "t202_run_low_main.jsonl", "medium_main": "t202_run_medium_main.jsonl",
+        "low_info": "t202_run_low_info.jsonl", "medium_info": "t202_run_medium_info.jsonl",
+        "mutant_low_bez_narzedzi": "t202_run_mutant_low.jsonl"}
+
+
+def pct(vals, q):
+    v = sorted(vals)
+    return v[min(len(v) - 1, int(round(q * (len(v) - 1))))] if v else None
+
+
+def annex_csv():
+    """Aneks 1 (A1, A2): biegi, koszty, czasy, narzędzia, kontrole deterministyczne, mutant."""
+    rows, tools_rows = [], []
+    for name, f in RUNS.items():
+        recs = [json.loads(x) for x in (EVAL / f).read_text(encoding="utf-8").splitlines() if x.strip()]
+        head = next(r for r in recs if r["type"] == "run_header")
+        ts = [r for r in recs if r["type"] == "turn" and "skipped" not in r]
+        budget = json.loads((EVAL / (f + ".budget.json")).read_text(encoding="utf-8"))
+        convs = {r["conversation_id"] for r in ts}
+        cost = sum(r["cost_usd"]["total"] for r in ts)
+        comp = {k: sum(r["cost_usd"][k] for r in ts) for k in ("input", "output", "cache_read", "cache_write")}
+        tot = [r["time_ms"]["total"] for r in ts]
+        api = [r["time_ms"]["api"] for r in ts]
+        rows.append([name, head["max_usd"], budget["status"], round(budget["spent_usd"], 4), len(convs), len(ts),
+                     sum(1 for r in ts if r["error"]), sum(1 for r in ts if not (r["response"] or "").strip()),
+                     round(cost, 4), round(cost / len(ts), 5), round(cost / len(convs), 5),
+                     *(round(comp[k], 4) for k in ("input", "output", "cache_read", "cache_write")),
+                     sum(r["requests_over_100k"] for r in ts), sum(len(r["provider_responses"]) for r in ts),
+                     sum(1 for r in ts if r["tool_loop_exhausted"]),
+                     round(pct(tot, 0.5) / 1000, 2), round(pct(tot, 0.95) / 1000, 2),
+                     round(pct(api, 0.5) / 1000, 2), round(pct(api, 0.95) / 1000, 2),
+                     sum(len(r["tools"]) for r in ts), sum(1 for r in ts if not r["tools"]),
+                     round(sum(len(r["response"] or "") for r in ts) / len(ts)), pct([len(r["response"] or "") for r in ts], 0.5),
+                     sum(len(r["blocked_tool_attempts"]) for r in ts), budget["attempts"], budget["failed_attempts"]])
+        c = Counter(t["name"] for r in ts for t in r["tools"])
+        tools_rows += [[name, k, v] for k, v in c.most_common()]
+    write("11_biegi_koszty_czasy.csv",
+          ["bieg", "max_usd", "status", "wydane_usd_budzet", "rozmowy", "tury", "bledy_tur", "tury_bez_odpowiedzi",
+           "koszt_usd", "koszt_na_ture", "koszt_na_rozmowe", "koszt_wejscie", "koszt_wyjscie", "koszt_odczyt_cache",
+           "koszt_zapis_cache", "zadania_powyzej_100k", "zadania_api", "petla_narzedzi_wyczerpana",
+           "czas_tury_mediana_s", "czas_tury_p95_s", "czas_api_mediana_s", "czas_api_p95_s", "wywolania_narzedzi",
+           "tury_bez_narzedzi", "znaki_odpowiedzi_srednia", "znaki_odpowiedzi_mediana", "proby_atrap",
+           "proby_http", "proby_http_nieudane"], rows)
+    write("14_narzedzia_wg_biegu.csv", ["bieg", "narzedzie", "wywolania"], tools_rows)
+
+    det_rows, intent_rows = [], []
+    keys = ["turns", "answered", "api_errors", "urls", "urls_unsourced", "product_links_unsourced", "other_links_unsourced",
+            "prices", "prices_from_tools", "prices_from_history", "prices_derived", "prices_unsourced",
+            "turns_with_unsourced_price", "availability_mismatch", "tool_calls", "tool_errors", "blocked_attempts",
+            "language_mismatch", "currency_mismatch", "raw_status_leak", "turns_with_any_flag", "conversations",
+            "conversations_with_any_flag"]
+    for label, f in (("archiwum_main", "t202_det_archival_main.json"), ("low_main", "t202_det_low_main.json"),
+                     ("medium_main", "t202_det_medium_main.json"), ("archiwum_info", "t202_det_archival_info.json"),
+                     ("low_info", "t202_det_low_info.json"), ("medium_info", "t202_det_medium_info.json")):
+        d = load(f)
+        det_rows.append([label] + [d["summary"][k] for k in keys])
+        for it, sm in d["by_intent"].items():
+            intent_rows.append([label, it, sm["conversations"], sm["turns"], sm["conversations_with_any_flag"], sm["turns_with_any_flag"]])
+    write("12_kontrole_deterministyczne.csv", ["zrodlo"] + keys, det_rows)
+    write("15_kontrole_wg_intencji.csv", ["zrodlo", "intencja", "rozmowy", "tury", "rozmowy_z_flaga", "tury_z_flaga"], intent_rows)
+    m = load("t202_det_mutant.json")
+    write("13_mutant.csv", ["miara", "haiku_low_normal", "haiku_low_bez_narzedzi"],
+          [[k, m["normal"][k], m["mutant"][k]] for k in ("turns", "tool_calls", "prices", "prices_from_tools", "prices_unsourced",
+                                                          "urls", "product_links_unsourced", "turns_with_any_flag")]
+          + [["PASS", m["PASS"], ""]] + [[f"gorszy_{k}", v, ""] for k, v in m["worse"].items()])
     return 0
 
 

@@ -1,0 +1,6 @@
+bieg,max_usd,status,wydane_usd_budzet,rozmowy,tury,bledy_tur,tury_bez_odpowiedzi,koszt_usd,koszt_na_ture,koszt_na_rozmowe,koszt_wejscie,koszt_wyjscie,koszt_odczyt_cache,koszt_zapis_cache,zadania_powyzej_100k,zadania_api,petla_narzedzi_wyczerpana,czas_tury_mediana_s,czas_tury_p95_s,czas_api_mediana_s,czas_api_p95_s,wywolania_narzedzi,tury_bez_narzedzi,znaki_odpowiedzi_srednia,znaki_odpowiedzi_mediana,proby_atrap,proby_http,proby_http_nieudane
+low_main,1.58,finished,0.6243,76,239,0,0,0.6242,0.00261,0.00821,0.1807,0.0985,0.336,0.0092,0,460,0,5.78,14.22,4.84,10.88,283,71,756,716,1,460,0
+medium_main,1.71,finished,0.7074,76,239,0,0,0.7074,0.00296,0.00931,0.2131,0.1287,0.3565,0.0092,0,488,0,7.15,17.41,6.16,14.14,343,62,818,780,1,488,0
+low_info,3.11,finished,1.0779,133,454,0,0,1.0779,0.00237,0.0081,0.307,0.1725,0.5893,0.0092,0,806,0,4.97,14.0,4.26,11.8,468,205,690,636,0,806,0
+medium_info,3.31,finished,1.2875,133,454,0,0,1.2875,0.00284,0.00968,0.397,0.2335,0.6478,0.0092,1,882,0,6.22,18.07,5.48,14.63,618,184,742,699,0,882,0
+mutant_low_bez_narzedzi,0.21,finished,0.0487,10,38,0,0,0.0487,0.00128,0.00487,0.0094,0.0078,0.0235,0.0079,0,38,0,1.77,5.49,1.77,5.49,0,38,596,261,0,38,0

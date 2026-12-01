@@ -1,0 +1,14 @@
+miara,haiku_low_normal,haiku_low_bez_narzedzi
+turns,38,38
+tool_calls,48,0
+prices,81,6
+prices_from_tools,74,0
+prices_unsourced,0,0
+urls,68,10
+product_links_unsourced,0,1
+turns_with_any_flag,0,1
+PASS,True,
+gorszy_mniej_cen_z_narzedzi,True,
+gorszy_wiecej_cen_bez_zrodla,False,
+gorszy_wiecej_linkow_produktu_bez_zrodla,True,
+gorszy_wiecej_tur_z_flaga,True,

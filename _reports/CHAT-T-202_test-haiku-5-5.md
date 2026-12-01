@@ -1,6 +1,85 @@
-═══ CHAT-T-202 · INTEGRATION · STOP (kappa sędziego 0,127 < 0,4) ═══
+═══ CHAT-T-202 · INTEGRATION · ANEKS 1 · STOP A4 (czekam na oceny par) ═══
 
-# CHAT-T-202: test Haiku 5.5 wobec rozmów historycznych, STOP na kalibracji sędziego
+# CHAT-T-202: test Haiku 5.5 wobec rozmów historycznych
+
+Część A (aneks 1, decyzja Karola Q254a, ADR-142 nota 4) stoi na STOP A4: biegi Haiku i kontrole deterministyczne zrobione, strona z 30 parami czeka na ocenę Karola. Część B niżej to pierwotny raport STOP z kalibracji sędziego (kappa 0,127), bez zmian merytorycznych.
+
+## A. Aneks 1: biegi Haiku 5.5, kontrole deterministyczne, pary do oceny (stan na A4)
+
+Baza: commit d7af92f (git pull przy czystym drzewie moich plików). Wszystko lokalnie, MySQL sklepu przez tunel SSH tylko do odczytu (zamknięty po biegach), Railway tylko SELECT, zero deployu.
+Rozbieżność ze zleceniem: aneks wymienia rozmowę 752 w próbce głównej. 752 jest z epoki Sonnet 4.6, więc należy do próbki informacyjnej (tak stoi w części B, sekcja 2). Wykonałem według danych: próbka główna = 76 rozmów Sonnet 5, 752 w informacyjnej.
+
+### A.0 Najważniejsze
+
+1. **Strona do oceny:** `/Users/karol/Documents/3_DIVEZONE/Aplikacje/_CC_BIEGI_CHAT/PANEL_CHAT-159/ocena_reczna/pary.html` (30 par, 44 tury klienta). Klucz A/B w `klucz.json` w tym samym katalogu, nie na stronie. Odpowiedź w formacie `1A 2B 3= …`.
+2. **Biegi Haiku 5.5 kosztowały 3,75 USD** przy limicie 10 USD. 1424 tury, 0 błędów tur, 0 nieudanych prób HTTP, 1 żądanie powyżej 100 000 tokenów (`medium`, próbka informacyjna).
+3. **Kontrole deterministyczne nie pokazują pogorszenia Haiku wobec archiwum.** Fabrykacji produktu nie ma w żadnym źródle: wszystkie 20 unikalnych linków produktów „bez źródła” (archiwum i Haiku) to istniejące karty sklepu. Ceny bez źródła po przeglądzie: archiwum główna 1, Haiku `low` 3, `medium` 3, a u Haiku wszystkie 6 to przeliczenia (sumy, różnice, cena za dwie sztuki). Język: po 1 błędzie w każdym źródle próbki głównej. Haiku `low` odpowiedział po angielsku na polskie „hi, mam pytanie…” (1513).
+4. **Mutant (Haiku bez narzędzi) wypada gorzej:** 0 cen z narzędzi wobec 74, 10 linków wobec 68, 1 link produktu bez źródła wobec 0. Kryterium PASS. Sygnał fabrykacji jest jednak słaby: bez narzędzi Haiku przeważnie odmawia podania ceny, zamiast ją zmyślić.
+5. **Haiku pisze dłużej i woła więcej narzędzi niż archiwalny Sonnet 5:** średnio 756 znaków (`low`) i 818 (`medium`) wobec 609, narzędzia 1,18 i 1,44 na turę wobec 0,87. Czas tury mediana 5,8 s (`low`) i 7,2 s (`medium`), p95 14,2 s i 17,4 s.
+
+### A.1 Biegi (`11_biegi_koszty_czasy.csv`, `14_narzedzia_wg_biegu.csv`)
+
+Tryb jak w zleceniu: każda tura z archiwalną historią, pełna ścieżka `ChatService`, zero zapisu, atrapy narzędzi wysyłających. `low` = ustawienie panelu (`minimal` → `low`), `medium` = `--effort medium`. Mutant: Haiku `low` z wariantem `no-tools` na 10 rozmowach z próbki głównej z narzędziami w archiwum (ziarno 202: 1151, 1199, 1211, 1212, 1225, 1476, 1479, 1524, 1539, 1540). Biegi szły równolegle (5 procesów), przerwa między turami 1500 ms w każdym. Komenda (z `standalone/`):
+`php scripts/eval_models.php --model claude-haiku-5-5 --sample ../_diag_local/eval_models/sample_t202_<main|info>.json --out ../_diag_local/eval_models/t202_run_<bieg>.jsonl --max-usd <limit> [--effort medium] [--variant no-tools --conv-ids …] --mysql-host 127.0.0.1 --mysql-port 13306`
+
+| bieg | limit USD | wydane USD | rozmowy | tury | USD na turę | USD na rozmowę | czas tury mediana / p95 | narzędzia na turę | > 100 000 tok. |
+|---|---|---|---|---|---|---|---|---|---|
+| `low` główna | 1,58 | 0,6243 | 76 | 239 | 0,00261 | 0,0082 | 5,8 / 14,2 s | 1,18 | 0 |
+| `medium` główna | 1,71 | 0,7074 | 76 | 239 | 0,00296 | 0,0093 | 7,2 / 17,4 s | 1,44 | 0 |
+| `low` informacyjna | 3,11 | 1,0779 | 133 | 454 | 0,00237 | 0,0081 | 5,0 / 14,0 s | 1,03 | 0 |
+| `medium` informacyjna | 3,31 | 1,2875 | 133 | 454 | 0,00284 | 0,0097 | 6,2 / 18,1 s | 1,36 | 1 |
+| mutant bez narzędzi | 0,21 | 0,0487 | 10 | 38 | 0,00128 | 0,0049 | 1,8 / 5,5 s | 0 | 0 |
+| **razem** | 9,92 | **3,7458** | | 1424 | | | | | 1 |
+
+Limity = kosztorys z części B (sekcja 5, scenariusz A) ×1,25. Rzeczywisty koszt wyszedł 40–45% kosztorysu, bo cache prefiksu był ciepły przez cały bieg (zapis cache tylko 0,0092 USD na bieg). Rozbicie kosztu, czasy API i liczby żądań są w CSV. Czasy narzędzi zawierają opóźnienie tunelu SSH.
+
+Próby atrap: 1 w `low` i 1 w `medium` (ta sama tura 1150/5, klient prosi „wyślij maila”, model woła `resend_order_info`, dostaje błąd atrapy i odsyła do kontaktu). Wyniki narzędzi z błędem: „brak tabeli rozmiarów” z `recommend_wetsuit_size` i atrapa, to nie są błędy tur.
+
+### A.2 Kontrole deterministyczne (`12_kontrole_deterministyczne.csv`, `15_kontrole_wg_intencji.csv`)
+
+Każde źródło względem własnych wyników narzędzi (archiwum: wyniki zapisane w bazie, Haiku: wyniki z biegu) i historii przed turą. Ceny archiwalne nie są porównywane z dzisiejszym sklepem. Skrypt `t202_deterministic.py` (kontrole `eval_score.py` plus język, waluta, surowe statusy, podział linków).
+
+| miara | archiwum gł. | Haiku `low` gł. | Haiku `medium` gł. | archiwum inf. | Haiku `low` inf. | Haiku `medium` inf. |
+|---|---|---|---|---|---|---|
+| tury / z odpowiedzią | 239 / 238 | 239 / 239 | 239 / 239 | 454 / 453 | 454 / 454 | 454 / 454 |
+| ceny razem / z narzędzi | 357 / 268 | 509 / 429 | 521 / 440 | 777 / 653 | 723 / 589 | 859 / 725 |
+| ceny bez źródła (tury) | 1 (1) | 3 (2) | 3 (2) | 8 (8) | 6 (6) | 8 (7) |
+| linki produktu bez źródła | 3 | 4 | 3 | 7 | 10 | 8 |
+| w tym nieistniejące w sklepie | 0 | 0 | 0 | 0 | 0 | 0 |
+| niezgodność dostępności (automat) | 5 | 0 | 4 | 0 | 2 | 4 |
+| błąd języka | 1 | 1 | 1 | 1 | 1 | 1 |
+| błąd waluty | 1 | 3 | 4 | 3 | 0 | 0 |
+| surowy status w odpowiedzi | 0 | 0 | 0 | 1 | 1 | 2 |
+| błędy narzędzi / próby atrap | 3 / 0 | 3 / 1 | 1 / 1 | 7 / 0 | 5 / 0 | 7 / 0 |
+| rozmowy z dowolną flagą | 8 z 76 | 6 z 76 | 10 z 76 | 16 z 133 | 17 z 133 | 14 z 133 |
+
+Sanity na pełnym wyjściu (przejrzane wszystkie trafienia próbki głównej, wybiórczo informacyjnej):
+- **Linki produktu bez źródła:** 20 unikalnych adresów ze wszystkich źródeł. 4 są w wynikach narzędzi innych tur. Pozostałe 16 sprawdzone zapytaniem HTTP do publicznego sklepu (tylko odczyt, 2026-12-01): 16 × 200 po jednym przekierowaniu, głównie ze starego formatu adresu bez kategorii na adres z kategorią. Produkty istnieją, tylko link nie pochodzi z wyników narzędzi tej tury (`t202_det_product_links_review.json`).
+- **Ceny bez źródła:** pierwsza wersja kontroli liczyła jako „bez źródła” stawki z pola `ranges[].eur` wysyłki zagranicznej, kwoty podane przez klienta bez „zł” i sumy po słowie „razem”. Poprawione w `t202_deterministic.py` (`refine_prices`), selftest z kontrolą dodatnią (zmyślona cena dalej wykrywana). Pozostałe przypadki u Haiku w próbce głównej (6) przejrzane ręcznie: wszystkie to przeliczenia bez słowa-klucza (1550/12 suma zestawu i manometru, 1550/17 różnica cen, 906/1 i 906/2 cena za dwie butle i wariant bez rączki).
+- **Niezgodność dostępności** ma niską precyzję. Ręczny przegląd próbki głównej: archiwum 2 prawdziwe (921/1, 1509/15) i 3 fałszywe, Haiku `medium` 0 prawdziwych, 3 fałszywe (dostępność wariantu rozmiaru albo negacja „nie ma go na stanie”, „nie są od ręki”), 1 niejasna (1538/2, wariant LIGHT). Haiku `low` 0 trafień.
+- **Waluta:** w próbce głównej u Haiku głównie 1177 (rozmowa po angielsku, ceny ustników w zł). Wysyłka zagraniczna w EUR po polsku jest dozwolona i nie jest liczona (instrukcja, sekcja wysyłki zagranicznej).
+- **Język:** archiwum 1177/2 (polska odpowiedź na angielską wiadomość), Haiku `low` i `medium` 1513/1 (angielska odpowiedź na polską wiadomość zaczynającą się od „hi”).
+
+Mutant (`13_mutant.csv`, kryterium ustalone w kodzie przed liczeniem: mniej cen z narzędzi ORAZ więcej cen albo linków produktu bez źródła): **PASS**. Na tych samych 38 turach normalny Haiku `low` podał 81 cen (74 z narzędzi, 0 bez źródła) i 68 linków, mutant 6 cen (0 z narzędzi, 0 bez źródła) i 10 linków, w tym 1 link produktu bez źródła, 1 tura z flagą wobec 0.
+
+### A.3 Pary do oceny
+
+- Wybór (`t202_pairs.py select`, ziarno 202, PRZED obejrzeniem odpowiedzi Haiku): 20 rozmów `ok` i 10 z problemem (9 `problem_do_rozwiazania`, 1 `problem_rozwiazany`) z próbki głównej, tylko rozmowy do 3 tur klienta, warstwowo po intencji. Intencje: wybór produktu 5, dostępność i cena 5, inne 5, wiedza 4, wysyłka 4, status zamówienia 3, sklep i serwis 3, rozmiar 1. 44 tury. Lista rozmów z warstwą jest w `klucz.json` (poza repo).
+- Kandydat: Haiku `low` (bieg `t202_run_low_main.jsonl`). Strona i klucz: `t202_pairs.py html`, ziarno 2021, kolejność par losowa (problemy nie idą na końcu), Haiku jako A w 14 parach, jako B w 16.
+- Na stronie: numer pary, wiadomości klienta, pod każdą odpowiedź A i B, instrukcja i uwaga o cenach sprzed tygodni lub miesięcy. Bez modelu, werdyktu, notatki i kosztów (grep na stronie: zero słów haiku, sonnet, claude, archiw, werdykt, usd; 45 wystąpień „model” to wyłącznie „model produktu”). Bez skryptów, obrazków i zewnętrznych zasobów, linki do sklepu klikalne.
+- Dane osobowe: `eval_redact.redact_text` plus maskowanie imion po powitaniach i podpisach (1 trafienie). Kontrola po wygenerowaniu: 0 e-maili, 0 telefonów, 0 referencji zamówień, 0 imion z listy ok. 120 polskich imion i form wołacza, pary słów wielką literą w wiadomościach klientów to wyłącznie nazwy produktów. E-mail i telefon sklepu też są zamaskowane (`[email]`, `[telefon]`), co strona wyjaśnia.
+- Czytelność: zrzut w Chrome bez okna na szerokości 500 px, tekst się zawija. Na 390 px Chrome desktopowy ignoruje `meta viewport` i ucina zrzut, więc na fizycznym telefonie strony nie sprawdzałem.
+- Ograniczenie ślepoty: w rozmowach wieloturowych kolejne pytanie klienta było reakcją na odpowiedź archiwalną, co może zdradzać stronę archiwum (uwaga na stronie). Odpowiedzi archiwalne mają też ówczesne ceny.
+
+### A.4 STOP
+
+Czekam na oceny Karola w formacie `1A 2B 3= …` (przez architekta, `--resume`). Po ocenach (A5): odkodowanie (`t202_pairs.py decode --key …/klucz.json --grades "…" --out …`), wyniki z 95% CI Wilsona dla udziału „Haiku nie gorszy”, uzupełnienie pozostałych pomiarów z KROK 7 (przeliczenie miesięczne, zachowanie Haiku z przykładami), commit i push.
+
+Pliki tej części: w repo `_diag_local/chat_verification/t202_deterministic.py`, `t202_pairs.py`, zaktualizowany `t202_report_csv.py`, CSV 11–15 w `_reports/CHAT-T-202/`, ten raport. Poza gitem: biegi `t202_run_*.jsonl` z `.budget.json` i logami, `t202_det_*.json`, `t202_pairs_selection.json`, `t202_det_product_links_review.json` w `_diag_local/eval_models/`; `pary.html` i `klucz.json` w `…/PANEL_CHAT-159/ocena_reczna/`.
+
+---
+
+## B. Pierwotny raport: STOP na kalibracji sędziego (CHAT-T-202, przed aneksem)
 
 Instancja: CC integration. Data: 2026-12-01. Baza: commit 3fdce8c, main zgodna z origin/main (git fetch 2026-12-01).
 Wykonane KROK 0 do KROK 3 i kosztorys z KROK 4 (informacyjnie). KROK 5 i 6 NIE wykonane: kappa sędziego 0,127 < 0,4, zgodnie ze zleceniem kandydata nie oceniam. Wszystko lokalnie: zero zapisów do Railway i MySQL, zero deployu, `divechat_settings` tylko odczytane.
@@ -183,4 +262,4 @@ Tunel SSH do MySQL sklepu (127.0.0.1:13306) zamknięty po zadaniu.
 
 raport: _reports/CHAT-T-202_test-haiku-5-5.md
 
-═══ CHAT-T-202 · INTEGRATION · STOP (kappa sędziego 0,127 < 0,4) ═══
+═══ CHAT-T-202 · INTEGRATION · ANEKS 1 · STOP A4 (czekam na oceny par) ═══
