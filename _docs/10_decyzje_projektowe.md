@@ -4724,3 +4724,9 @@ zawiera (to jego własne zamówienie, weryfikowany adres).
 - Tryb główny to ewaluacja następnej tury z historią archiwalną. Wnioski o prowadzeniu całych rozmów tylko z zastrzeżeniem i z trybu ciągłego.
 - Q243b: przy każdym wyniku, także nierozstrzygającym, o przełączeniu decyduje Karol przy STOP-2 na podstawie pełnych liczb.
 - Sędzia bez notatki i werdyktu recenzji, zamrożony, ze sprawdzeniem spójności z samym sobą. Ceny sprawdzane względem zapisanego wyniku narzędzia z tego samego przebiegu.
+
+**Nota 3 (2026-12-01, architekt, decyzje Karola Q248, Q249a, Q250a).**
+- Płatny bieg ewaluacji CHAT-T-197 wstrzymany do wyników panelu ekspertów (optymalizacja całego czatu: stopniowanie modeli, instrukcja systemowa, cache, narzędzia). Kod ewaluacji zostaje w repo (5708be7), niewdrożony, jako narzędzie do sprawdzania propozycji panelu.
+- Pomiar 2026-12-01: `SystemPrompt::buildStatic()` = 120 945 znaków = 63 595 tokenów (count_tokens, claude-sonnet-5, repo 418a10f). Mediana promptu na odpowiedź w produkcji 75 108 tokenów (`divechat_message_usage`, Sonnet 5, 30 dni).
+- Sonnet 5.5 wypada z porównania (Karol: zbyt podobny do Sonnet 5, zysk około 9%). Jeśli Haiku 5.5 będzie testowany, to wobec danych historycznych (archiwalne rozmowy z werdyktami Karola), bez nowego przebiegu Sonnet 5. To koryguje punkt 1 Decyzji i notę 1 (porównanie z ponownym przebiegiem). Ograniczenie: archiwalne odpowiedzi odzwierciedlają ówczesne ceny i stany, więc kontrole cen i dostępności dotyczą tylko odpowiedzi kandydata względem jego własnych wyników narzędzi.
+- Migracja cennika 044 idzie w CHAT-T-200 (Q245b).
