@@ -1,0 +1,171 @@
+[
+ {
+  "conv": 1832,
+  "args": {
+   "query": "VDS Smart",
+   "filters": {
+    "in_stock_only": false
+   },
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient pyta o konkretny model VDS Smart (prawdopodobnie bojka/sygnalizator marki VDS System) w kolorze czarnym.",
+    "exact_keywords": [
+     "VDS",
+     "Smart"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1808,
+  "args": {
+   "query": "wkład kieszeń balastowa OMS",
+   "category": "Systemy Balastowe",
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient szuka konkretnego akcesorium - wkładów do kieszeni balastowych do skrzydła marki OMS.",
+    "exact_keywords": [
+     "OMS",
+     "kieszeń balastowa",
+     "wkład"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1799,
+  "args": {
+   "query": "TECLINE Komfort buty neoprenowe 5mm",
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient wybrał buty TECLINE Komfort 5mm, chcę sprawdzić wariant rozmiaru 42.",
+    "exact_keywords": [
+     "TECLINE",
+     "Komfort",
+     "5mm"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1789,
+  "args": {
+   "query": "maska dziecięca do nurkowania",
+   "filters": {
+    "in_stock_only": true
+   },
+   "category": "Maski jednoszybowe",
+   "search_plan": {
+    "intent": "exploratory",
+    "reasoning": "Klient szuka maski wysokiej jakości dla dzieci do nurkowania/snorkelingu. Szukam w kategorii masek, filtr pod dzieci.",
+    "exact_keywords": [
+     "dziecięca",
+     "Junior",
+     "Kids"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1784,
+  "args": {
+   "query": "ocieplacz Kwark damski",
+   "filters": {
+    "brand": "Kwark"
+   },
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient pyta o konkretny ocieplacz marki Kwark w wersji damskiej (navy) i jego przydatność w bardzo zimnej wodzie (2 st. C) przy długich nurkowaniach.",
+    "exact_keywords": [
+     "Kwark",
+     "navy",
+     "damski"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1758,
+  "args": {
+   "query": "Scubapro MK25 EVO S620 Ti",
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient zna konkretny model automatu Scubapro MK25 EVO / S620X Ti, szukam dokładnego zestawu w ofercie.",
+    "exact_keywords": [
+     "Scubapro",
+     "MK25",
+     "EVO",
+     "S620",
+     "Ti"
+    ]
+   },
+   "in_stock_only": false
+  }
+ },
+ {
+  "conv": 1748,
+  "args": {
+   "query": "transmiter nadajnik ciśnienia MARES",
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient szuka transmitera ciśnienia kompatybilnego z komputerem/konsolą MARES Quad.",
+    "exact_keywords": [
+     "MARES",
+     "Quad",
+     "transmiter"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1717,
+  "args": {
+   "query": "zaczep SCUBAPRO",
+   "filters": {
+    "brand": "SCUBAPRO",
+    "in_stock_only": false
+   },
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient szuka zaczepu (clip/retractor) marki SCUBAPRO, niejasne do czego dokładnie - sprawdzam ogólnie po marce.",
+    "exact_keywords": [
+     "SCUBAPRO",
+     "zaczep"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1714,
+  "args": {
+   "query": "Tecline Bojka Loch Ness 15/180",
+   "filters": {
+    "in_stock_only": false
+   },
+   "search_plan": {
+    "intent": "navigational",
+    "reasoning": "Klient chce porownac dwa konkretne modele bojek Tecline: Loch Ness 15/180 i Sea Snake 15/183.",
+    "exact_keywords": [
+     "Tecline",
+     "Loch Ness",
+     "15/180"
+    ]
+   }
+  }
+ },
+ {
+  "conv": 1701,
+  "args": {
+   "query": "komputer nurkowy zegarkowy",
+   "filters": {
+    "in_stock_only": true
+   },
+   "category": "Komputery Nurkowe",
+   "search_plan": {
+    "intent": "exploratory",
+    "reasoning": "Klient chce niezawodny komputer zegarkowy do rekreacji w ciepłych wodach, bez preferencji marki i budżetu.",
+    "exact_keywords": []
+   }
+  }
+ }
+]

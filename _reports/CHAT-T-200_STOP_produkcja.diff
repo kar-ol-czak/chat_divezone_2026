@@ -1,0 +1,598 @@
+diff --git a/standalone/public/index.php b/standalone/public/index.php
+index 73aeb98..810a56e 100644
+--- a/standalone/public/index.php
++++ b/standalone/public/index.php
+@@ -32,6 +32,7 @@ use DiveChat\Http\Request;
+ use DiveChat\Http\Response;
+ use DiveChat\Router;
+ use DiveChat\Usage\DbHealthAlert;
++use DiveChat\Usage\EmbeddingFailureAlert;
+ 
+ // Obsługa preflight CORS
+ Response::handlePreflight();
+@@ -45,12 +46,16 @@ Config::load(dirname(__DIR__));
+ // (ClaudeProvider dla claude-*, OpenAIProvider dla gpt-*). Bez tego .env AI_PROVIDER
+ // przebijał panel.
+ $providerFactory = new AIProviderFactory();
+-$embeddingService = new EmbeddingService();
++$db = PostgresConnection::getInstance();
++
++// CHAT-T-200: blad embeddingu OpenAI -> narzedzia przechodza na tryb leksykalny,
++// a ten alert wysyla mail (1 na epizod, przypomnienie najwczesniej po 6 h).
++$embeddingFailureAlert = new EmbeddingFailureAlert($db, new SettingsStore());
++$embeddingService = new EmbeddingService($embeddingFailureAlert->maybeAlert(...));
+ 
+ $registerTools = require dirname(__DIR__) . '/config/tools.php';
+ $toolRegistry = $registerTools($embeddingService);
+ 
+-$db = PostgresConnection::getInstance();
+ $pricingService = new PricingService($db);
+ $exchangeRateService = new ExchangeRateService($db);
+ $usageLogger = new UsageLogger($db, $pricingService, $exchangeRateService);
+diff --git a/standalone/src/AI/EmbeddingService.php b/standalone/src/AI/EmbeddingService.php
+index 197f6a8..943fbd9 100644
+--- a/standalone/src/AI/EmbeddingService.php
++++ b/standalone/src/AI/EmbeddingService.php
+@@ -7,21 +7,33 @@ namespace DiveChat\AI;
+ use DiveChat\Config;
+ use GuzzleHttp\Client;
+ use GuzzleHttp\Exception\ClientException;
++use GuzzleHttp\Exception\RequestException;
+ use GuzzleHttp\Exception\ServerException;
+ 
+ /**
+  * Serwis generowania embeddingów (OpenAI text-embedding-3-large, 1536 dim).
+  * Jeden reusowany klient HTTP.
++ *
++ * CHAT-T-200: każdy nieudany getEmbedding trafia do error_log ([EMBED-DOWN])
++ * i do opcjonalnego $onFailure (produkcja: EmbeddingFailureAlert, wpięty
++ * w public/index.php), po czym wyjątek leci dalej. Narzędzia łapią go
++ * i przechodzą na tryb leksykalny.
+  */
+ final class EmbeddingService
+ {
+     private readonly Client $http;
+     private readonly string $apiKey;
+ 
+-    public function __construct()
+-    {
++    /**
++     * @param (\Closure(\Throwable): mixed)|null $onFailure wołany przy każdym błędzie, nie może przerwać rzutu
++     * @param Client|null $http klient HTTP (testy: atrapa); null = klient OpenAI
++     */
++    public function __construct(
++        private readonly ?\Closure $onFailure = null,
++        ?Client $http = null,
++    ) {
+         $this->apiKey = Config::getRequired('OPENAI_API_KEY');
+-        $this->http = new Client([
++        $this->http = $http ?? new Client([
+             'base_uri' => 'https://api.openai.com/',
+             'timeout' => 15,
+         ]);
+@@ -35,22 +47,67 @@ final class EmbeddingService
+      */
+     public function getEmbedding(string $text, int $dimensions = 1536): array
+     {
+-        $options = [
+-            'headers' => [
+-                'Authorization' => "Bearer {$this->apiKey}",
+-                'Content-Type' => 'application/json',
+-            ],
+-            'json' => [
+-                'model' => 'text-embedding-3-large',
+-                'input' => $text,
+-                'dimensions' => $dimensions,
+-            ],
+-        ];
++        try {
++            $options = [
++                'headers' => [
++                    'Authorization' => "Bearer {$this->apiKey}",
++                    'Content-Type' => 'application/json',
++                ],
++                'json' => [
++                    'model' => 'text-embedding-3-large',
++                    'input' => $text,
++                    'dimensions' => $dimensions,
++                ],
++            ];
+ 
+-        $response = $this->requestWithRetry('POST', 'v1/embeddings', $options);
++            $response = $this->requestWithRetry('POST', 'v1/embeddings', $options);
+ 
+-        $data = json_decode($response->getBody()->getContents(), true);
+-        return $data['data'][0]['embedding'];
++            $data = json_decode($response->getBody()->getContents(), true);
++            $embedding = $data['data'][0]['embedding'] ?? null;
++            if (!is_array($embedding) || $embedding === []) {
++                throw new \UnexpectedValueException('OpenAI embeddings: brak wektora w odpowiedzi');
++            }
++
++            return $embedding;
++        } catch (\Throwable $e) {
++            $this->notifyFailure($e);
++            throw $e;
++        }
++    }
++
++    /**
++     * Krótki opis błędu bez treści odpowiedzi i sekretów, np. "ClientException http=429".
++     * Do search_debug, logu i tematu maila.
++     */
++    public static function describeFailure(\Throwable $e): string
++    {
++        $class = (new \ReflectionClass($e))->getShortName();
++        $status = self::httpStatus($e);
++
++        return $status !== null ? "{$class} http={$status}" : $class;
++    }
++
++    /** Kod HTTP odpowiedzi OpenAI, null gdy błąd nie niesie odpowiedzi (timeout, DNS, TypeError). */
++    public static function httpStatus(\Throwable $e): ?int
++    {
++        if ($e instanceof RequestException && $e->getResponse() !== null) {
++            return $e->getResponse()->getStatusCode();
++        }
++
++        return null;
++    }
++
++    private function notifyFailure(\Throwable $e): void
++    {
++        error_log('[EMBED-DOWN] ' . self::describeFailure($e));
++        if ($this->onFailure === null) {
++            return;
++        }
++        try {
++            ($this->onFailure)($e);
++        } catch (\Throwable $alertEx) {
++            error_log('[EMBED-DOWN] callback alertu rzucil: ' . $alertEx->getMessage());
++        }
+     }
+ 
+     /**
+diff --git a/standalone/src/Tools/ExpertKnowledge.php b/standalone/src/Tools/ExpertKnowledge.php
+index 1038788..59935a3 100644
+--- a/standalone/src/Tools/ExpertKnowledge.php
++++ b/standalone/src/Tools/ExpertKnowledge.php
+@@ -10,11 +10,26 @@ use DiveChat\Database\PostgresConnection;
+ /**
+  * Wyszukiwanie semantyczne w encyklopedii sprzętu nurkowego.
+  * Dane z encyclopedia_chunks (PostgreSQL/pgvector, 525 chunków, 105 haseł).
++ *
++ * CHAT-T-200: przy błędzie embeddingu tryb awaryjny — FTS liczony w locie
++ * (to_tsvector na nazwie hasła i treści, bez kolumny i indeksu, 530 wierszy,
++ * pomiar ~100 ms). Wynik NIE ma pola similarity (to nie cosine), ma flagę
++ * search_mode=lexical_fallback. Pusty wynik w tym trybie = "chwilowo niedostępne",
++ * nigdy "brak wiedzy".
+  */
+ final class ExpertKnowledge implements ToolInterface
+ {
+     private const EMBEDDING_DIM = 3072;
+ 
++    /** CHAT-T-200: tokeny dłuższe niż tyle znaków skracane do prefiksu (odmiana PL: automat/automatu). */
++    private const LEXICAL_PREFIX_LEN = 5;
++    private const LEXICAL_MAX_TOKENS = 8;
++    private const LEXICAL_STOPWORDS = [
++        'jaki', 'jaka', 'jakie', 'jakiego', 'jakiej', 'czy', 'dla', 'oraz', 'jest', 'się', 'sie',
++        'który', 'która', 'które', 'mam', 'masz', 'chcę', 'chce', 'jak', 'co', 'czym', 'czego',
++        'the', 'and', 'for', 'with', 'what', 'which', 'how',
++    ];
++
+     public function __construct(
+         private readonly EmbeddingService $embeddingService,
+         private readonly PostgresConnection $db,
+@@ -72,7 +87,14 @@ final class ExpertKnowledge implements ToolInterface
+         $chunkTypes = $params['chunk_types'] ?? ['definition', 'faq', 'purchase'];
+         $conceptKey = $params['concept_key'] ?? null;
+ 
+-        $embedding = $this->embeddingService->getEmbedding($query, self::EMBEDDING_DIM);
++        // CHAT-T-200: błąd embeddingu → tryb leksykalny zamiast błędu narzędzia.
++        try {
++            $embedding = $this->embeddingService->getEmbedding($query, self::EMBEDDING_DIM);
++        } catch (\Throwable $e) {
++            $reason = EmbeddingService::describeFailure($e);
++            error_log("[EMBED-FALLBACK] tool=get_expert_knowledge mode=lexical reason={$reason}");
++            return $this->searchLexical($query, $chunkTypes, $conceptKey, $reason);
++        }
+         $vectorStr = '[' . implode(',', $embedding) . ']';
+ 
+         // Budowanie warunków WHERE i parametrów
+@@ -130,4 +152,107 @@ final class ExpertKnowledge implements ToolInterface
+             'count' => count($results),
+         ];
+     }
++
++    /**
++     * CHAT-T-200: tryb awaryjny bez embeddingu. Te same filtry chunk_types / concept_key,
++     * ranking ts_rank z wagą A dla nazwy hasła i D dla treści.
++     *
++     * @param list<string> $chunkTypes
++     */
++    private function searchLexical(string $query, array $chunkTypes, ?string $conceptKey, string $reason): array
++    {
++        $tsQuery = self::buildLexicalTsQuery($query);
++        $debug = [
++            'embedding_failed' => true,
++            'embedding_error' => $reason,
++            'search_mode' => 'lexical_fallback',
++            'tsquery' => $tsQuery,
++        ];
++
++        $rows = [];
++        if ($tsQuery !== '') {
++            $conditions = [];
++            $sqlParams = [];
++            if (!empty($chunkTypes)) {
++                $conditions[] = 'chunk_type IN (' . implode(',', array_fill(0, count($chunkTypes), '?')) . ')';
++                $sqlParams = array_merge($sqlParams, $chunkTypes);
++            }
++            if ($conceptKey !== null) {
++                $conditions[] = 'concept_key = ?';
++                $sqlParams[] = $conceptKey;
++            }
++            $where = !empty($conditions) ? 'WHERE ' . implode(' AND ', $conditions) : '';
++
++            $rows = $this->db->fetchAll(
++                "SELECT c.concept_key, c.chunk_type, c.content, c.name_pl, ts_rank(c.doc, q) AS lexical_rank
++                 FROM (
++                     SELECT concept_key, chunk_type, content, name_pl,
++                            setweight(to_tsvector('diving_simple', coalesce(name_pl, '')), 'A')
++                            || setweight(to_tsvector('diving_simple', content), 'D') AS doc
++                     FROM encyclopedia_chunks
++                     {$where}
++                 ) c, to_tsquery('diving_simple', ?) q
++                 WHERE c.doc @@ q
++                 ORDER BY lexical_rank DESC
++                 LIMIT 5",
++                [...$sqlParams, $tsQuery],
++            );
++        }
++
++        if (empty($rows)) {
++            return [
++                'knowledge' => [],
++                'unavailable' => true,
++                'search_mode' => 'lexical_fallback',
++                'message' => 'Wyszukiwanie w encyklopedii jest chwilowo niedostępne (awaria wyszukiwania '
++                    . 'semantycznego), a dopasowanie słów kluczowych nic nie zwróciło. To NIE znaczy, '
++                    . 'że encyklopedia nie ma wiedzy na ten temat.',
++                'search_debug' => $debug,
++            ];
++        }
++
++        $debug['lexical_ranks'] = array_map(static fn(array $r) => round((float) $r['lexical_rank'], 3), $rows);
++
++        return [
++            'knowledge' => array_map(static fn(array $row) => [
++                'concept_key' => $row['concept_key'],
++                'name' => $row['name_pl'],
++                'chunk_type' => $row['chunk_type'],
++                'content' => $row['content'],
++            ], $rows),
++            'count' => count($rows),
++            'search_mode' => 'lexical_fallback',
++            'notice' => 'Wyszukiwanie semantyczne w encyklopedii jest chwilowo niedostępne. Wyniki '
++                . 'z dopasowania słów kluczowych, mogą być mniej trafne niż zwykle.',
++            'search_debug' => $debug,
++        ];
++    }
++
++    /**
++     * CHAT-T-200: zapytanie → tsquery "tok:* | tok:*". Tokeny wyłącznie z liter i cyfr
++     * (składnia tsquery nie do wstrzyknięcia), bez stopwordów i tokenów < 3 znaków,
++     * dłuższe skrócone do prefiksu. Pusty string = nie ma czego szukać.
++     * Public static — testowalna bez bazy.
++     */
++    public static function buildLexicalTsQuery(string $query): string
++    {
++        $tokens = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($query), -1, PREG_SPLIT_NO_EMPTY);
++        if ($tokens === false) {
++            return '';
++        }
++
++        $prefixes = [];
++        foreach ($tokens as $token) {
++            if (mb_strlen($token) < 3 || in_array($token, self::LEXICAL_STOPWORDS, true)) {
++                continue;
++            }
++            $prefixes[mb_substr($token, 0, self::LEXICAL_PREFIX_LEN)] = true;
++            if (count($prefixes) >= self::LEXICAL_MAX_TOKENS) {
++                break;
++            }
++        }
++
++        // int|string: klucz "2000" PHP zamienia na int (pułapka z T-020).
++        return implode(' | ', array_map(static fn(int|string $p) => "{$p}:*", array_keys($prefixes)));
++    }
+ }
+diff --git a/standalone/src/Tools/ProductSearch.php b/standalone/src/Tools/ProductSearch.php
+index 835b079..733ebdf 100644
+--- a/standalone/src/Tools/ProductSearch.php
++++ b/standalone/src/Tools/ProductSearch.php
+@@ -165,10 +165,20 @@ final class ProductSearch implements ToolInterface
+         }
+ 
+         // Embedding (CHAT-T-041: zmierz czas — diagnostyka RAG w search_debug.embedding_ms).
++        // CHAT-T-200: błąd embeddingu (np. 429 brak środków OpenAI) NIE wyłącza narzędzia.
++        // $vectorStr = null → runTracksAndMerge pomija 3 tory semantyczne, FTS + trigram
++        // działają dalej, scalanie tym samym mergeRRF. Alert mailowy wysyła EmbeddingService.
+         $embeddingStart = microtime(true);
+-        $embedding = $this->embeddingService->getEmbedding($query);
++        $vectorStr = null;
++        $embeddingError = null;
++        try {
++            $embedding = $this->embeddingService->getEmbedding($query);
++            $vectorStr = '[' . implode(',', $embedding) . ']';
++        } catch (\Throwable $e) {
++            $embeddingError = EmbeddingService::describeFailure($e);
++            error_log("[EMBED-FALLBACK] tool=search_products mode=fts+trigram reason={$embeddingError}");
++        }
+         $embeddingMs = (microtime(true) - $embeddingStart) * 1000;
+-        $vectorStr = '[' . implode(',', $embedding) . ']';
+ 
+         // Ekspansja synonimów dla FTS
+         $expandedQuery = $this->synonymExpander->expandForFts($query);
+@@ -246,12 +256,35 @@ final class ProductSearch implements ToolInterface
+         // CHAT-T-143: widocznosc filtra afo w debug (takze gdy auto-wlaczony przez 91a).
+         $merged['search_debug']['include_discontinued'] = $includeDiscontinued;
+ 
++        // CHAT-T-200: tryb awaryjny jawny w diagnostyce i dla modelu. Klucze dokładane
++        // TYLKO przy błędzie embeddingu (przy sprawnym OpenAI wynik bez zmian).
++        $notice = null;
++        if ($embeddingError !== null) {
++            $merged['search_debug']['embedding_failed'] = true;
++            $merged['search_debug']['embedding_error'] = $embeddingError;
++            $merged['search_debug']['search_mode'] = 'lexical_fallback';
++            $notice = 'Wyszukiwanie semantyczne jest chwilowo niedostępne. Wyniki pochodzą '
++                . 'z dopasowania słów (nazwa, opis) i mogą być mniej trafne niż zwykle.';
++        }
++
+         if (empty($merged['products'])) {
+-            return [
++            $result = [
+                 'products' => [],
+-                'message' => 'Nie znaleziono produktów pasujących do zapytania.',
++                'message' => $notice === null
++                    ? 'Nie znaleziono produktów pasujących do zapytania.'
++                    : 'Nie znaleziono produktów po dopasowaniu słów. Wyszukiwanie semantyczne jest '
++                        . 'chwilowo niedostępne, więc brak wyniku NIE oznacza, że sklep nie ma takiego produktu.',
+                 'search_debug' => $merged['search_debug'] ?? [],
+             ];
++            if ($notice !== null) {
++                $result['search_mode'] = 'lexical_fallback';
++            }
++            return $result;
++        }
++
++        if ($notice !== null) {
++            $merged['search_mode'] = 'lexical_fallback';
++            $merged['notice'] = $notice;
+         }
+ 
+         return $merged;
+@@ -442,9 +475,10 @@ final class ProductSearch implements ToolInterface
+      * Uruchamia 5 torów (3× semantic + FTS + trigram) i łączy je przez mergeRRF.
+      * Wydzielone żeby T-017 fallback mógł powtórzyć cały pipeline ze zmienionym $filters
+      * bez duplikacji 5 wywołań.
++     * CHAT-T-200: $vectorStr = null (błąd embeddingu) → tory semantyczne puste, zostają FTS + trigram.
+      */
+     private function runTracksAndMerge(
+-        string $vectorStr,
++        ?string $vectorStr,
+         string $expandedQuery,
+         string $trigramQuery,
+         array $filters,
+@@ -455,9 +489,12 @@ final class ProductSearch implements ToolInterface
+         string $query,
+         array $exactKeywords,
+     ): array {
+-        $semanticName = $this->searchSemanticColumn('embedding_name', $vectorStr, $filters);
+-        $semanticDesc = $this->searchSemanticColumn('embedding_desc', $vectorStr, $filters);
+-        $semanticJargon = $this->searchSemanticColumn('embedding_jargon', $vectorStr, $filters);
++        $semanticName = $semanticDesc = $semanticJargon = [];
++        if ($vectorStr !== null) {
++            $semanticName = $this->searchSemanticColumn('embedding_name', $vectorStr, $filters);
++            $semanticDesc = $this->searchSemanticColumn('embedding_desc', $vectorStr, $filters);
++            $semanticJargon = $this->searchSemanticColumn('embedding_jargon', $vectorStr, $filters);
++        }
+         $fulltext = $expandedQuery !== '' ? $this->searchFullText($expandedQuery, $filters) : [];
+         $trigram = $this->searchTrigram($trigramQuery, $filters);
+ 
+diff --git a/standalone/src/Usage/EmbeddingFailureAlert.php b/standalone/src/Usage/EmbeddingFailureAlert.php
+new file mode 100644
+index 0000000..8fc0462
+--- /dev/null
++++ b/standalone/src/Usage/EmbeddingFailureAlert.php
+@@ -0,0 +1,190 @@
++<?php
++
++declare(strict_types=1);
++
++namespace DiveChat\Usage;
++
++use DiveChat\AI\EmbeddingService;
++use DiveChat\Chat\SettingsStore;
++use DiveChat\Config;
++use DiveChat\Database\PostgresConnection;
++
++/**
++ * Alert mailowy: embedding zapytania (OpenAI) nie dziala (CHAT-T-200).
++ *
++ * Przy bledzie embeddingu narzedzia przechodza na tryb leksykalny
++ * (search_products: FTS + trigram, get_expert_knowledge: FTS w locie), wiec czat
++ * dziala, ale z gorsza trafnoscia. Ten alert robi z tej degradacji awarie GLOSNA.
++ *
++ * Wolany przez EmbeddingService przy KAZDYM nieudanym getEmbedding (callback
++ * wpiety w public/index.php). Ewaluacja modeli tworzy EmbeddingService bez
++ * callbacku, wiec nie pisze do bazy i nie wysyla maili.
++ *
++ * Stan dedup w ISTNIEJACEJ tabeli divechat_db_alerts (mig 024, wzorzec
++ * DbHealthAlert), db_target = 'openai_embed'. Regula:
++ *  - mail tylko gdy dla tego celu NIE MA wpisu z ostatnich 6 h (NOT EXISTS),
++ *    czyli pierwszy blad epizodu wysyla mail, a przy trwajacej awarii kolejny
++ *    mail (przypomnienie) idzie najwczesniej po 6 h;
++ *  - wyscig rownoleglych workerow w tym samym oknie rozstrzyga
++ *    UNIQUE (alert_window, db_target) + ON CONFLICT DO NOTHING, okno = 6 h.
++ * Nowy epizod rozpoczety w ciagu 6 h od poprzedniego maila NIE dostaje
++ * osobnego maila (traktowany jak ciag dalszy), slad zostaje w error_log.
++ *
++ * NIGDY nie rzuca. mail() false -> mail_ok = FALSE w wierszu + error_log.
++ * Adres: jak DbHealthAlert (protect_cost_alert_email -> .env
++ * DIVECHAT_COST_ALERT_EMAIL), bez adresu na sztywno: brak adresu = error_log.
++ */
++final class EmbeddingFailureAlert
++{
++    public const DB_TARGET = 'openai_embed';
++
++    /** Minimalny odstep miedzy mailami [s] (6 h). Rowniez szerokosc okna dedup. */
++    private const REMIND_SECONDS = 21600;
++
++    private readonly string $table;
++
++    /** @var \Closure(string, string, string, string): bool */
++    private readonly \Closure $mailer;
++
++    /**
++     * @param string $table tabela dedup; inna niz domyslna WYLACZNIE w testach (tabela tymczasowa)
++     * @param (\Closure(string, string, string, string): bool)|null $mailer null = mail()
++     */
++    public function __construct(
++        private readonly PostgresConnection $db,
++        private readonly SettingsStore $settingsStore,
++        string $table = 'divechat_db_alerts',
++        ?\Closure $mailer = null,
++    ) {
++        if (preg_match('/^[a-z_][a-z0-9_]*(\.[a-z_][a-z0-9_]*)?$/', $table) !== 1) {
++            throw new \InvalidArgumentException("Niedozwolona nazwa tabeli: {$table}");
++        }
++        $this->table = $table;
++        $this->mailer = $mailer ?? static fn(string $to, string $subject, string $body, string $headers): bool
++            => @mail($to, $subject, $body, $headers);
++    }
++
++    /**
++     * Zapis dedup + mail, gdy to pierwszy blad od 6 h. NIGDY nie rzuca.
++     * Zwraca true, gdy ten wywolujacy wyslal (lub probowal wyslac) mail.
++     */
++    public function maybeAlert(\Throwable $e): bool
++    {
++        try {
++            return $this->doAlert($e);
++        } catch (\Throwable $inner) {
++            error_log('[EmbeddingFailureAlert] blad sciezki alertu: ' . $inner->getMessage());
++            return false;
++        }
++    }
++
++    private function doAlert(\Throwable $e): bool
++    {
++        $reason = EmbeddingService::describeFailure($e);
++        $excerpt = self::sanitizeMessage($e->getMessage());
++        $window = self::REMIND_SECONDS;
++
++        try {
++            $row = $this->db->fetchOne(
++                "INSERT INTO {$this->table}
++                    (alert_window, db_target, sqlstate, driver_code, error_excerpt, mail_ok)
++                 SELECT to_timestamp(floor(EXTRACT(EPOCH FROM NOW()) / {$window}) * {$window}),
++                        ?, NULL, ?, ?, TRUE
++                 WHERE NOT EXISTS (
++                     SELECT 1 FROM {$this->table}
++                     WHERE db_target = ? AND created_at > NOW() - INTERVAL '{$window} seconds'
++                 )
++                 ON CONFLICT (alert_window, db_target) DO NOTHING
++                 RETURNING id",
++                [self::DB_TARGET, EmbeddingService::httpStatus($e), $excerpt, self::DB_TARGET],
++            );
++        } catch (\Throwable $insertEx) {
++            // Bez dedup NIE wysylamy (ryzyko zasypania skrzynki). [EMBED-DOWN] juz w logu.
++            error_log('[EmbeddingFailureAlert] dedup insert failed: ' . $insertEx->getMessage());
++            return false;
++        }
++
++        if ($row === null) {
++            return false; // mail w tym epizodzie juz poszedl (mniej niz 6 h temu)
++        }
++        $alertId = (int) $row['id'];
++
++        $alertEmail = $this->resolveAlertEmail();
++        if ($alertEmail === null) {
++            error_log('[EMBED-DOWN] brak adresu alertu (protect_cost_alert_email, DIVECHAT_COST_ALERT_EMAIL), mail nie wyslany');
++            $this->markMailFailed($alertId);
++            return true;
++        }
++
++        $subject = "[DiveChat][EMBED-DOWN] Embedding OpenAI niedostepny ({$reason})";
++        $body = "Czat nie moze policzyc embeddingu zapytania (OpenAI text-embedding-3-large).\n\n"
++            . 'Czas:      ' . date('Y-m-d H:i:s') . "\n"
++            . "Blad:      {$reason}\n"
++            . "Excerpt:   {$excerpt}\n\n"
++            . "Skutek dla klienta: czat dziala w trybie awaryjnym.\n"
++            . "  - search_products: tylko tory FTS + trigram (bez 3 torow semantycznych), trafnosc nizsza.\n"
++            . "  - get_expert_knowledge: dopasowanie slow kluczowych zamiast wyszukiwania semantycznego.\n\n"
++            . "Najczestsza przyczyna: brak srodkow na koncie OpenAI (HTTP 429 insufficient_quota).\n"
++            . "Dedup: kolejny mail najwczesniej za 6 h, i tylko jesli awaria trwa.\n"
++            . "Diagnoza: error_log na chat.divezone.pl (prefiksy [EMBED-DOWN], [EMBED-FALLBACK]).\n"
++            . "Kontekst: CHAT-T-200.\n";
++        $headers = "From: noreply@divezone.pl\r\n"
++            . "Content-Type: text/plain; charset=UTF-8\r\n";
++
++        $ok = ($this->mailer)($alertEmail, $subject, $body, $headers);
++        if (!$ok) {
++            error_log('[EmbeddingFailureAlert] mail() returned false for alert to ' . $alertEmail);
++            $this->markMailFailed($alertId);
++        }
++
++        return true;
++    }
++
++    private function markMailFailed(int $alertId): void
++    {
++        try {
++            $this->db->query("UPDATE {$this->table} SET mail_ok = FALSE WHERE id = ?", [$alertId]);
++        } catch (\Throwable $e) {
++            error_log('[EmbeddingFailureAlert] mail_ok update failed: ' . $e->getMessage());
++        }
++    }
++
++    /** Ten sam porzadek zrodel co DbHealthAlert, ale bez adresu awaryjnego na sztywno. */
++    private function resolveAlertEmail(): ?string
++    {
++        try {
++            $raw = $this->settingsStore->get('protect_cost_alert_email', null);
++            if (is_string($raw) && filter_var($raw, FILTER_VALIDATE_EMAIL) !== false) {
++                return $raw;
++            }
++        } catch (\Throwable $e) {
++            error_log('[EmbeddingFailureAlert] settings read failed (fallback .env): ' . $e->getMessage());
++        }
++
++        $envVal = Config::get('DIVECHAT_COST_ALERT_EMAIL');
++        if (is_string($envVal) && filter_var($envVal, FILTER_VALIDATE_EMAIL) !== false) {
++            return $envVal;
++        }
++
++        return null;
++    }
++
++    /**
++     * Komunikat bledu do logu, maila i error_excerpt: bez tokenow i hasel, max 240 znakow.
++     * Guzzle nie wkleja naglowka Authorization do komunikatu, filtr jest defensywny.
++     */
++    public static function sanitizeMessage(string $raw): string
++    {
++        $cleaned = preg_replace(
++            [
++                '/Bearer\s+[A-Za-z0-9._\-]+/i',
++                '/\bsk-[A-Za-z0-9_\-]{8,}/',
++                '/(password|pwd|api[_-]?key)\s*[=:]\s*["\']?[^\s"\',;)]+/i',
++            ],
++            ['Bearer [REDACTED]', 'sk-[REDACTED]', '$1=[REDACTED]'],
++            $raw,
++        ) ?? $raw;
++
++        return mb_substr(preg_replace('/\s+/', ' ', $cleaned) ?? $cleaned, 0, 240);
++    }
++}

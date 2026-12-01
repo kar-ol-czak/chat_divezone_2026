@@ -1,0 +1,402 @@
+[
+    {
+        "query": "VDS Smart",
+        "products": [
+            {
+                "id": 4599,
+                "name": "System VDS Smart (zestaw)",
+                "similarity": 0.1207
+            },
+            {
+                "id": 4773,
+                "name": "System VDS Inset (zestaw)",
+                "similarity": 0.0752
+            },
+            {
+                "id": 4995,
+                "name": "MARES Smart",
+                "similarity": 0.0584
+            },
+            {
+                "id": 6718,
+                "name": "SCUBAPRO Nadajnik Smart+ PRO",
+                "similarity": 0.055
+            },
+            {
+                "id": 2308,
+                "name": "SCUBAPRO Nadajnik Smart+ Galileo",
+                "similarity": 0.0527
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 1,
+            "trigram_count": 7
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "wkład kieszeń balastowa OMS",
+        "products": [
+            {
+                "id": 6267,
+                "name": "Kieszeń OMS do wertykalnego systemu balastowego 2,7kg",
+                "similarity": 0.0804
+            },
+            {
+                "id": 6283,
+                "name": "OMS Kieszeń trymująca mała",
+                "similarity": 0.0766
+            },
+            {
+                "id": 5426,
+                "name": "OMS Kieszeń trymująca 1 szt.",
+                "similarity": 0.0765
+            },
+            {
+                "id": 7251,
+                "name": "Tecline wkład kieszeni balastowej podwójnej\/trymującej",
+                "similarity": 0.0737
+            },
+            {
+                "id": 5946,
+                "name": "XDEEP Wkład do kieszeni balastowej",
+                "similarity": 0.0732
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 0,
+            "trigram_count": 30
+        },
+        "category_fallback": true,
+        "embedding_failed": null
+    },
+    {
+        "query": "TECLINE Komfort buty neoprenowe 5mm",
+        "products": [
+            {
+                "id": 6208,
+                "name": "Buty TECLINE Komfort 5mm",
+                "similarity": 0.114
+            },
+            {
+                "id": 6209,
+                "name": "Buty do morsowania TECLINE Komfort 5mm",
+                "similarity": 0.1115
+            },
+            {
+                "id": 6107,
+                "name": "Buty neoprenowe Tecline 5 mm",
+                "similarity": 0.0795
+            },
+            {
+                "id": 6210,
+                "name": "Buty TECLINE Komfort Titanium 7mm",
+                "similarity": 0.0781
+            },
+            {
+                "id": 7644,
+                "name": "Tecline Buty neoprenowe XT 6 mm",
+                "similarity": 0.0613
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 2,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "maska dziecięca do nurkowania",
+        "products": [
+            {
+                "id": 299,
+                "name": "Maska SCUBATECH Panda dla dzieci niebieska",
+                "similarity": 0.0541
+            },
+            {
+                "id": 4380,
+                "name": "Maska do nurkowania TUSA Kleio II (M-111)",
+                "similarity": 0.0523
+            },
+            {
+                "id": 4493,
+                "name": "Maska do nurkowania SCUBAPRO Solo",
+                "similarity": 0.0488
+            },
+            {
+                "id": 6868,
+                "name": "Maska Pełnotwarzowa OCEAN REEF Aria QR+ RED\/BLACK",
+                "similarity": 0.0414
+            },
+            {
+                "id": 5048,
+                "name": "Maska TUSA Tina (M1002) - czarny silikon",
+                "similarity": 0.0374
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 0,
+            "trigram_count": 0
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "ocieplacz Kwark damski",
+        "products": [
+            {
+                "id": 5041,
+                "name": "Ocieplacz KWARK Navy Damski",
+                "similarity": 0.123
+            },
+            {
+                "id": 6366,
+                "name": "Ocieplacz KWARK Navy Extreme Damski",
+                "similarity": 0.1183
+            },
+            {
+                "id": 3904,
+                "name": "Ocieplacz KWARK Aqua Shell Damski",
+                "similarity": 0.1049
+            },
+            {
+                "id": 4770,
+                "name": "Ocieplacz KWARK Navy Męski",
+                "similarity": 0.0837
+            },
+            {
+                "id": 6367,
+                "name": "Ocieplacz KWARK Navy Extreme Męski",
+                "similarity": 0.0782
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 25,
+            "desc_count": 25,
+            "jargon_count": 25,
+            "fts_count": 3,
+            "trigram_count": 25
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "Scubapro MK25 EVO S620 Ti",
+        "products": [
+            {
+                "id": 6617,
+                "name": "SCUBAPRO MK25T EVO\/ S620X-Ti (tytanowy)",
+                "similarity": 0.0942
+            },
+            {
+                "id": 6618,
+                "name": "SCUBAPRO MK25 EVO\/ S620Ti",
+                "similarity": 0.0934
+            },
+            {
+                "id": 6721,
+                "name": "SCUBAPRO MK25 EVO\/ S620Ti z Octopusem S270",
+                "similarity": 0.0884
+            },
+            {
+                "id": 7502,
+                "name": "SCUBAPRO MK17 EVO2 \/ S620Ti \/ Octopus S270",
+                "similarity": 0.0819
+            },
+            {
+                "id": 3256,
+                "name": "SCUBAPRO MK25 EVO\/A700",
+                "similarity": 0.0798
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 0,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "transmiter nadajnik ciśnienia MARES",
+        "products": [
+            {
+                "id": 6804,
+                "name": "MARES Nadajnik \/ transmiter Led Tank Module 2.0",
+                "similarity": 0.1036
+            },
+            {
+                "id": 6927,
+                "name": "MARES Nadajnik Led Tank Module",
+                "similarity": 0.0555
+            },
+            {
+                "id": 6219,
+                "name": "Nadajnik \/ transmiter Shearwater Swift",
+                "similarity": 0.0552
+            },
+            {
+                "id": 451,
+                "name": "SUUNTO Bezprzewodowy miernik ciśnienia w butli",
+                "similarity": 0.0506
+            },
+            {
+                "id": 5602,
+                "name": "RATIO Transmiter",
+                "similarity": 0.0503
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 1,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "zaczep SCUBAPRO",
+        "products": [
+            {
+                "id": 7670,
+                "name": "SCUBAPRO MK19 EVO Pierwszy Stopień",
+                "similarity": 0.0537
+            },
+            {
+                "id": 2212,
+                "name": "Pierwszy stopień SCUBAPRO MK2 EVO",
+                "similarity": 0.0518
+            },
+            {
+                "id": 6940,
+                "name": "SCUBAPRO MK25 EVO BT\/G260 BT + Octopus R105",
+                "similarity": 0.0511
+            },
+            {
+                "id": 7559,
+                "name": "Automat Scubapro MK17 \/C370 + R095 OCTO zestaw",
+                "similarity": 0.0508
+            },
+            {
+                "id": 6938,
+                "name": "SCUBAPRO MK25 EVO \/ S600 + Octopus R105",
+                "similarity": 0.0506
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 3,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "Tecline Bojka Loch Ness 15\/180",
+        "products": [
+            {
+                "id": 7601,
+                "name": "Tecline Bojka z Loch Ness 15\/180 cm  (Sea Snake)",
+                "similarity": 0.123
+            },
+            {
+                "id": 7659,
+                "name": "Tecline Bojka 15\/180 cm Clownfish, zamknięta, zawór nadm",
+                "similarity": 0.0616
+            },
+            {
+                "id": 4288,
+                "name": "TECLINE Kołowrotek Explorer 130m",
+                "similarity": 0.0549
+            },
+            {
+                "id": 4113,
+                "name": "Boja TECLINE zamknięta 22\/180cm",
+                "similarity": 0.0533
+            },
+            {
+                "id": 7505,
+                "name": "Boja Tecline ze zintegrowana szpulką 30m 15\/180 cm zawór nadm. i kaczy dzób",
+                "similarity": 0.0525
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 1,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    },
+    {
+        "query": "komputer nurkowy zegarkowy",
+        "products": [
+            {
+                "id": 7515,
+                "name": "SUUNTO NAUTIC S Komputer nurkowy",
+                "similarity": 0.1047
+            },
+            {
+                "id": 7318,
+                "name": "Suunto Ocean Steel Black - smart komputer nurkowy",
+                "similarity": 0.0889
+            },
+            {
+                "id": 7317,
+                "name": "Suunto Ocean All Black - smart komputer nurkowy",
+                "similarity": 0.0815
+            },
+            {
+                "id": 7312,
+                "name": "Suunto Ocean Sand - smart komputer nurkowy",
+                "similarity": 0.0783
+            },
+            {
+                "id": 7420,
+                "name": "Garmin Descent G2 - czarny multisportowy komputer nurkowy",
+                "similarity": 0.0714
+            }
+        ],
+        "message": null,
+        "tracks": {
+            "name_count": 30,
+            "desc_count": 30,
+            "jargon_count": 30,
+            "fts_count": 30,
+            "trigram_count": 30
+        },
+        "category_fallback": false,
+        "embedding_failed": null
+    }
+]
