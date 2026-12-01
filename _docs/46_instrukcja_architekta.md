@@ -169,4 +169,4 @@ Pusty `codex_N.md`: sprawdź `tail $R/codex_N.log`, bo Codex potrafi wyczerpać 
 
 **Recenzja zastępcza AGY** (gdy Codex ma limit). Pakiet zaczyna się linią: „WAŻNE: nie uruchamiasz żadnych poleceń terminala. Używasz wyłącznie narzędzia odczytu plików.” Dopisz limit długości, np. „najwyżej 1200 słów”, bo przy `--print-timeout 900s` odpowiedź bywała ucinana.
 
-    nohup agy -p "$(cat $R/pakiet_N.md)" --model gemini-3.8-flash-high --mode plan --sandbox --settings '{"permissions":{"allow":["read_file(*)"]}}' --print-timeout 1500s > $R/agy_N.md 2> $R/agy_N.log < /dev/null &
+    nohup agy -p "$(cat $R/pakiet_N.md)" --model gemini-4-hydrogen-high --mode plan --sandbox --settings '{"permissions":{"allow":["read_file(*)"]}}' --print-timeout 1500s > $R/agy_N.md 2> $R/agy_N.log < /dev/null &
