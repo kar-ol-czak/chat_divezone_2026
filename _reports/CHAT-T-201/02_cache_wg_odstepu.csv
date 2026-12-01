@@ -1,0 +1,23 @@
+model,odstep_od,przedzial,zadania,odsetek_z_zapisem_cache,odsetek_z_odczytem_cache,cache_write_tok_srednia,koszt_zapisu_cache_usd_suma
+claude-sonnet-5,poprzedniego zadania Claude (dowolna rozmowa),0-1min,2875,0.0003,0.9997,24,0.18
+claude-sonnet-5,poprzedniego zadania Claude (dowolna rozmowa),1-5min,587,0.0017,0.9983,125,0.18
+claude-sonnet-5,poprzedniego zadania Claude (dowolna rozmowa),5-10min,132,0.9242,0.0758,67560,22.29
+claude-sonnet-5,poprzedniego zadania Claude (dowolna rozmowa),10-60min,346,0.9913,0.0087,72551,62.76
+claude-sonnet-5,poprzedniego zadania Claude (dowolna rozmowa),pow_1h,570,0.9912,0.0088,72548,103.38
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,brak_poprzedniego,894,0.8837,0.1163,64664,144.53
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,0-1min,2802,0.0,1.0,0,0.0
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,1-5min,549,0.0036,0.9964,262,0.36
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,5-10min,66,0.8636,0.1364,63088,10.41
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,10-60min,59,0.9153,0.0847,67025,9.89
+claude-sonnet-5,poprzedniego zadania w tej rozmowie,pow_1h,140,0.9214,0.0786,67463,23.61
+claude-sonnet-4-6,poprzedniego zadania Claude (dowolna rozmowa),0-1min,1309,0.3881,0.7097,11206,55.01
+claude-sonnet-4-6,poprzedniego zadania Claude (dowolna rozmowa),1-5min,328,0.2226,0.8902,4566,5.62
+claude-sonnet-4-6,poprzedniego zadania Claude (dowolna rozmowa),5-10min,47,0.9787,0.0213,37640,6.63
+claude-sonnet-4-6,poprzedniego zadania Claude (dowolna rozmowa),10-60min,154,1.0,0.0,38810,22.41
+claude-sonnet-4-6,poprzedniego zadania Claude (dowolna rozmowa),pow_1h,213,0.9953,0.0047,36601,29.24
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,brak_poprzedniego,391,0.913,0.087,34458,50.52
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,0-1min,1283,0.3936,0.7062,11341,54.56
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,1-5min,298,0.1946,0.9295,2937,3.28
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,5-10min,20,0.85,0.15,33840,2.54
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,10-60min,28,0.9286,0.0714,34757,3.65
+claude-sonnet-4-6,poprzedniego zadania w tej rozmowie,pow_1h,31,0.9677,0.0323,37403,4.35

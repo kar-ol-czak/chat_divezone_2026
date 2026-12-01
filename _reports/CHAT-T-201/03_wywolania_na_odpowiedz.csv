@@ -1,0 +1,4 @@
+zakres,odpowiedzi,odsetek_bez_narzedzi,wywolan_na_odpowiedz_srednia,mediana,p95,maks,odsetek_0_wywolan,odsetek_1_wywolan,odsetek_2_wywolan,odsetek_3_wywolan,odsetek_4_wywolan,odsetek_5plus_wywolan
+cala_historia,4679,0.5146,0.81,0.0,3.0,12,0.5146,0.2875,0.1308,0.031,0.0237,0.0124
+3m,2065,0.5041,0.77,0.0,3.0,8,0.5041,0.3128,0.1308,0.0286,0.016,0.0077
+sonnet5,2710,0.4919,0.81,1.0,3.0,8,0.4919,0.3111,0.1387,0.0303,0.0196,0.0085

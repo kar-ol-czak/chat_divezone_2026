@@ -1,0 +1,76 @@
+zakres,sekwencja_w_odpowiedzi,odpowiedzi,udzial_wsrod_odpowiedzi_z_narzedziem
+cala_historia,search_products,786,0.3461
+cala_historia,search_products > search_products,192,0.0845
+cala_historia,search_products > get_product_details,158,0.0696
+cala_historia,check_order_status,123,0.0542
+cala_historia,get_expert_knowledge,104,0.0458
+cala_historia,get_product_details,86,0.0379
+cala_historia,get_expert_knowledge > search_products,64,0.0282
+cala_historia,search_products > get_product_combinations,51,0.0225
+cala_historia,recommend_wetsuit_size,46,0.0203
+cala_historia,get_product_combinations,45,0.0198
+cala_historia,get_shipping_info,42,0.0185
+cala_historia,get_product_details > get_product_details,25,0.011
+cala_historia,search_products > search_products > get_product_details > get_product_details,24,0.0106
+cala_historia,get_curated_recommendations,24,0.0106
+cala_historia,get_popular_products,24,0.0106
+cala_historia,search_products > search_products > search_products,21,0.0092
+cala_historia,get_shop_schedule,21,0.0092
+cala_historia,search_products > get_product_details > get_product_details,20,0.0088
+cala_historia,get_shop_links,20,0.0088
+cala_historia,get_expert_knowledge > search_products > search_products,15,0.0066
+cala_historia,search_products > get_product_combinations > get_product_combinations,13,0.0057
+cala_historia,search_products > get_expert_knowledge,12,0.0053
+cala_historia,search_products > search_products > search_products > search_products,10,0.0044
+cala_historia,get_product_details > search_products,10,0.0044
+cala_historia,get_curated_recommendations > search_products,10,0.0044
+3m,search_products,385,0.376
+3m,search_products > search_products,88,0.0859
+3m,check_order_status,72,0.0703
+3m,search_products > get_product_details,61,0.0596
+3m,get_product_details,36,0.0352
+3m,search_products > get_product_combinations,34,0.0332
+3m,get_product_combinations,30,0.0293
+3m,recommend_wetsuit_size,30,0.0293
+3m,get_expert_knowledge,21,0.0205
+3m,get_expert_knowledge > search_products,18,0.0176
+3m,get_popular_products,15,0.0146
+3m,get_curated_recommendations,15,0.0146
+3m,get_shop_links,13,0.0127
+3m,get_product_details > get_product_details,11,0.0107
+3m,search_products > get_expert_knowledge,8,0.0078
+3m,find_wetsuits_by_measurements,7,0.0068
+3m,search_products > search_products > search_products,7,0.0068
+3m,get_shipping_info,7,0.0068
+3m,search_products > get_product_details > get_product_details,7,0.0068
+3m,search_products > get_product_combinations > get_product_details,6,0.0059
+3m,get_curated_recommendations > search_products,6,0.0059
+3m,get_shop_schedule,5,0.0049
+3m,resend_order_info,5,0.0049
+3m,get_product_combinations > get_product_combinations,5,0.0049
+3m,get_international_shipping > get_international_shipping,5,0.0049
+sonnet5,search_products,498,0.3617
+sonnet5,search_products > search_products,121,0.0879
+sonnet5,search_products > get_product_details,86,0.0625
+sonnet5,check_order_status,83,0.0603
+sonnet5,search_products > get_product_combinations,49,0.0356
+sonnet5,get_product_details,48,0.0349
+sonnet5,get_product_combinations,42,0.0305
+sonnet5,recommend_wetsuit_size,41,0.0298
+sonnet5,get_expert_knowledge,31,0.0225
+sonnet5,get_popular_products,20,0.0145
+sonnet5,get_expert_knowledge > search_products,20,0.0145
+sonnet5,get_curated_recommendations,19,0.0138
+sonnet5,get_shop_links,15,0.0109
+sonnet5,get_product_details > get_product_details,14,0.0102
+sonnet5,get_shipping_info,13,0.0094
+sonnet5,search_products > search_products > search_products,11,0.008
+sonnet5,search_products > get_product_combinations > get_product_combinations,10,0.0073
+sonnet5,get_shop_schedule,10,0.0073
+sonnet5,get_product_combinations > get_product_combinations,9,0.0065
+sonnet5,search_products > get_product_details > get_product_details,9,0.0065
+sonnet5,resend_order_info,8,0.0058
+sonnet5,search_products > get_popular_products,8,0.0058
+sonnet5,find_wetsuits_by_measurements,8,0.0058
+sonnet5,get_product_details > search_products,8,0.0058
+sonnet5,search_products > get_expert_knowledge,8,0.0058

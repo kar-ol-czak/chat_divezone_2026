@@ -1,0 +1,9 @@
+intencja,rozmowy,udzial,z_reguly_narzedzi,z_modelu,rozmowy_3m,udzial_3m,tury_srednia,rozmowy_sonnet5_z_kosztem,koszt_rozmowy_sonnet5_usd_srednia,koszt_rozmowy_sonnet5_usd_mediana,koszt_suma_usd_wszystkie_modele_claude
+dostepnosc_cena,159,0.0979,0,159,69,0.0993,2.19,93,0.2758,0.2255,38.07
+inne,250,0.1539,0,250,115,0.1655,3.39,138,0.2346,0.2152,56.77
+rozmiar,100,0.0616,8,92,40,0.0576,3.17,58,0.3743,0.2877,35.6
+sklep_kontakt_serwis,94,0.0579,10,84,37,0.0532,2.13,54,0.2435,0.201,16.64
+status_zamowienia,151,0.093,23,128,91,0.1309,2.43,107,0.2394,0.2175,33.56
+wiedza_nurkowa,170,0.1047,64,106,39,0.0561,2.95,53,0.466,0.2432,37.64
+wybor_produktu,612,0.3768,0,612,267,0.3842,3.17,349,0.3897,0.279,205.63
+wysylka_zwroty_platnosci,88,0.0542,40,48,37,0.0532,1.8,49,0.2207,0.2031,19.59

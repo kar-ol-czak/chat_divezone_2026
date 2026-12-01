@@ -1,0 +1,17 @@
+narzedzie,znaki_opisu,znaki_schematu_json,tokeny_krancowe,poczatek_opisu
+recommend_wetsuit_size,1275,2198,1711,"Dobiera rozmiar deterministycznie na podstawie wymiarów ciała — obsługuje skafandry MOKRE, rękawice, kaptury, buty i pierścienie suchego skafandra."
+search_products,208,2322,1206,Wyszukaj produkty w sklepie divezone.pl.
+find_wetsuits_by_measurements,844,918,881,Wyszukuje skafandry MOKRE pasujące do wymiarów ciała klienta i dostępne w sklepie.
+get_popular_products,649,864,781,Najczesciej kupowane produkty w kategorii wg REALNEJ sprzedazy sklepu (okno domyslnie 6 miesiecy) + nowosci w ofercie (< 90 dni).
+get_shop_schedule,332,1024,719,Sprawdza godziny pracy sklepu dla podanej daty.
+get_curated_recommendations,547,746,649,"Reczne rekomendacje zespolu divezone dla pytan o DOBOR produktu, gdzie liczy sie osad ekspercki (""jaki komputer na start"", ""automat na egzotyke"", ""pianka w niet"
+get_international_shipping,432,737,628,Koszt wysyłki ZAGRANICZNEJ kurierem DPD z divezone.pl (poza Polską).
+get_expert_knowledge,308,810,572,Przeszukuje encyklopedię sprzętu nurkowego (105 haseł).
+get_product_combinations,914,183,572,"Zwraca warianty (kombinacje) konkretnego produktu: kolor po polsku, kod koloru, rozmiar, dostępność (stan magazynowy) i który wariant jest domyślny."
+get_shop_links,537,392,448,"Dane do przelewu (numery kont bankowych, SWIFT) oraz oficjalne linki sklepu divezone.pl (kontakt, regulamin, polityka prywatności, blog, encyklopedia, zwroty, f"
+resend_order_info,330,436,386,Wysyła PONOWNIE informacje o zamówieniu na adres email użyty przy jego składaniu.
+get_shipping_info,337,296,347,"Informacje o metodach dostawy, kosztach i progach darmowej wysyłki w divezone.pl."
+check_order_status,184,378,279,Sprawdza status zamówienia klienta.
+get_product_details,263,182,222,"Pobiera pełną specyfikację konkretnego produktu: opis, cechy techniczne, cenę, dostępność."
+(narzut systemowy użycia narzędzi),,,354,
+RAZEM,,,9755,

@@ -1,0 +1,15 @@
+kategoria,notatki,problem_do_rozwiazania,problem_rozwiazany,ok,brak_werdyktu,najczestsze_intencje
+jezyk_i_waluta,8,5,3,0,0,dostepnosc_cena 2; inne 2; status_zamowienia 1
+brak_linku_b2b_serwis,12,8,4,0,0,sklep_kontakt_serwis 4; dostepnosc_cena 3; wybor_produktu 2
+wysylka_odbior_kraje,11,5,6,0,0,wysylka_zwroty_platnosci 4; inne 3; sklep_kontakt_serwis 1
+niewlasciwy_dobor_produktu,26,13,13,0,0,wybor_produktu 14; rozmiar 3; wiedza_nurkowa 2
+nie_znalazl_istniejacego_produktu,8,5,3,0,0,wybor_produktu 4; dostepnosc_cena 2; inne 1
+warianty_rozmiary_kolory,14,5,9,0,0,wybor_produktu 4; inne 4; rozmiar 3
+bledne_fakty_specyfikacja_rabat,15,9,6,0,0,wybor_produktu 6; inne 3; wiedza_nurkowa 2
+dostepnosc_magazyn,9,2,7,0,0,wysylka_zwroty_platnosci 3; dostepnosc_cena 3; wybor_produktu 2
+procesy_sklepu_platnosci,6,3,3,0,0,wysylka_zwroty_platnosci 3; status_zamowienia 2; wybor_produktu 1
+forma_ton_dlugosc,12,5,7,0,0,wybor_produktu 6; inne 3; wiedza_nurkowa 1
+bledne_zrozumienie_pytania,5,1,3,0,1,wybor_produktu 4; dostepnosc_cena 1
+braki_danych_w_sklepie,5,1,3,1,0,wybor_produktu 2; wiedza_nurkowa 1; rozmiar 1
+pomysl_nowa_funkcja,5,2,3,0,0,wybor_produktu 2; inne 1; dostepnosc_cena 1
+inne,3,0,1,1,1,rozmiar 1; wysylka_zwroty_platnosci 1; wybor_produktu 1

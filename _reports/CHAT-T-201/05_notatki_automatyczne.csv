@@ -1,0 +1,6 @@
+tresc_notatki_automatycznej,rozmowy
+"Zawiera zbedna fraze o potwierdzaniu ceny na karcie produktu. Rozwiazywane globalnie przez usuniecie frazy z promptu, ni",44
+"Pytanie o wspolprace/instruktora, bot nie podal linku do strony B2B.",19
+"Klient pisze po angielsku, bot daje polskie linki i ceny w zlotowkach zamiast /en i euro.",8
+"Klient pyta o serwis, bot nie podal linku do strony serwisu. Powinno byc deterministyczne.",4
+"Bot poleca paczkomat jako forme odbioru, czego nie obslugujemy.",2

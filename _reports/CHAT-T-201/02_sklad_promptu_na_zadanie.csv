@@ -1,0 +1,5 @@
+grupa,zadania,narzedzia_definicje_tok_pomiar,instrukcja_stala_tok_pomiar,prefiks_cache_tok_mediana,prefiks_cache_tok_p95,input_niecache_tok_mediana,input_niecache_tok_srednia,input_niecache_tok_p95,w_tym_wyniki_narzedzi_tury_tok_srednia_est,w_tym_wyniki_narzedzi_tury_tok_p95_est,w_tym_historia_i_wiadomosc_tok_srednia_est,w_tym_historia_i_wiadomosc_tok_p95_est,output_tok_srednia,output_tok_mediana
+sonnet5_wszystkie,4510,9755,63588,73275,73275,2258,3693,9728,1033,4316,2600,7560,280,240
+sonnet5_3m,3511,9755,63588,73275,73275,2168,3399,9372,951,4202,2388,7243,274,235
+sonnet5_iteracja_0,2698,9755,63588,73275,73275,577,2532,7489,0,0,2472,7429,226,209
+sonnet5_iteracja_1plus,1812,9755,63588,73275,73275,3860,5421,11677,2571,6170,2790,7698,361,329

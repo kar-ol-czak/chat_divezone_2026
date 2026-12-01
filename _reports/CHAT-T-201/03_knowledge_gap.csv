@@ -1,0 +1,12 @@
+wymiar,wartosc,rozmowy,odsetek_rozmow_flaga_knowledge_gap,search_products_diagnostyki,search_products_zero_wynikow,get_expert_knowledge_diagnostyki,get_expert_knowledge_luka
+epoka,brak_modelu,1,0.0,0,0,0,0
+epoka,claude-haiku-4-5,1,0.0,0,0,0,0
+epoka,claude-sonnet-4-6,384,0.2578,362,14,29,2
+epoka,claude-sonnet-5,901,0.0055,1233,5,76,0
+epoka,gpt-4.1,87,0.2644,64,7,28,3
+epoka,gpt-5-mini,250,0.28,59,1,31,3
+okno,3m,695,0.0014,903,1,61,0
+okno,po_wznowieniu,4,0.25,2,2,0,0
+okno,poza_3m,925,0.2108,813,24,103,8
+okno_3m_epoka,claude-sonnet-5,695,0.0014,903,1,61,0
+wszystkie,cala_historia,1624,0.1213,1718,27,164,8
