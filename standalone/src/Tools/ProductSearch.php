@@ -165,10 +165,20 @@ final class ProductSearch implements ToolInterface
         }
 
         // Embedding (CHAT-T-041: zmierz czas — diagnostyka RAG w search_debug.embedding_ms).
+        // CHAT-T-200: błąd embeddingu (np. 429 brak środków OpenAI) NIE wyłącza narzędzia.
+        // $vectorStr = null → runTracksAndMerge pomija 3 tory semantyczne, FTS + trigram
+        // działają dalej, scalanie tym samym mergeRRF. Alert mailowy wysyła EmbeddingService.
         $embeddingStart = microtime(true);
-        $embedding = $this->embeddingService->getEmbedding($query);
+        $vectorStr = null;
+        $embeddingError = null;
+        try {
+            $embedding = $this->embeddingService->getEmbedding($query);
+            $vectorStr = '[' . implode(',', $embedding) . ']';
+        } catch (\Throwable $e) {
+            $embeddingError = EmbeddingService::describeFailure($e);
+            error_log("[EMBED-FALLBACK] tool=search_products mode=fts+trigram reason={$embeddingError}");
+        }
         $embeddingMs = (microtime(true) - $embeddingStart) * 1000;
-        $vectorStr = '[' . implode(',', $embedding) . ']';
 
         // Ekspansja synonimów dla FTS
         $expandedQuery = $this->synonymExpander->expandForFts($query);
@@ -246,12 +256,35 @@ final class ProductSearch implements ToolInterface
         // CHAT-T-143: widocznosc filtra afo w debug (takze gdy auto-wlaczony przez 91a).
         $merged['search_debug']['include_discontinued'] = $includeDiscontinued;
 
+        // CHAT-T-200: tryb awaryjny jawny w diagnostyce i dla modelu. Klucze dokładane
+        // TYLKO przy błędzie embeddingu (przy sprawnym OpenAI wynik bez zmian).
+        $notice = null;
+        if ($embeddingError !== null) {
+            $merged['search_debug']['embedding_failed'] = true;
+            $merged['search_debug']['embedding_error'] = $embeddingError;
+            $merged['search_debug']['search_mode'] = 'lexical_fallback';
+            $notice = 'Wyszukiwanie semantyczne jest chwilowo niedostępne. Wyniki pochodzą '
+                . 'z dopasowania słów (nazwa, opis) i mogą być mniej trafne niż zwykle.';
+        }
+
         if (empty($merged['products'])) {
-            return [
+            $result = [
                 'products' => [],
-                'message' => 'Nie znaleziono produktów pasujących do zapytania.',
+                'message' => $notice === null
+                    ? 'Nie znaleziono produktów pasujących do zapytania.'
+                    : 'Nie znaleziono produktów po dopasowaniu słów. Wyszukiwanie semantyczne jest '
+                        . 'chwilowo niedostępne, więc brak wyniku NIE oznacza, że sklep nie ma takiego produktu.',
                 'search_debug' => $merged['search_debug'] ?? [],
             ];
+            if ($notice !== null) {
+                $result['search_mode'] = 'lexical_fallback';
+            }
+            return $result;
+        }
+
+        if ($notice !== null) {
+            $merged['search_mode'] = 'lexical_fallback';
+            $merged['notice'] = $notice;
         }
 
         return $merged;
@@ -442,9 +475,10 @@ final class ProductSearch implements ToolInterface
      * Uruchamia 5 torów (3× semantic + FTS + trigram) i łączy je przez mergeRRF.
      * Wydzielone żeby T-017 fallback mógł powtórzyć cały pipeline ze zmienionym $filters
      * bez duplikacji 5 wywołań.
+     * CHAT-T-200: $vectorStr = null (błąd embeddingu) → tory semantyczne puste, zostają FTS + trigram.
      */
     private function runTracksAndMerge(
-        string $vectorStr,
+        ?string $vectorStr,
         string $expandedQuery,
         string $trigramQuery,
         array $filters,
@@ -455,9 +489,12 @@ final class ProductSearch implements ToolInterface
         string $query,
         array $exactKeywords,
     ): array {
-        $semanticName = $this->searchSemanticColumn('embedding_name', $vectorStr, $filters);
-        $semanticDesc = $this->searchSemanticColumn('embedding_desc', $vectorStr, $filters);
-        $semanticJargon = $this->searchSemanticColumn('embedding_jargon', $vectorStr, $filters);
+        $semanticName = $semanticDesc = $semanticJargon = [];
+        if ($vectorStr !== null) {
+            $semanticName = $this->searchSemanticColumn('embedding_name', $vectorStr, $filters);
+            $semanticDesc = $this->searchSemanticColumn('embedding_desc', $vectorStr, $filters);
+            $semanticJargon = $this->searchSemanticColumn('embedding_jargon', $vectorStr, $filters);
+        }
         $fulltext = $expandedQuery !== '' ? $this->searchFullText($expandedQuery, $filters) : [];
         $trigram = $this->searchTrigram($trigramQuery, $filters);
 

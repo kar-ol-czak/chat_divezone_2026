@@ -32,6 +32,7 @@ use DiveChat\Http\Request;
 use DiveChat\Http\Response;
 use DiveChat\Router;
 use DiveChat\Usage\DbHealthAlert;
+use DiveChat\Usage\EmbeddingFailureAlert;
 
 // Obsługa preflight CORS
 Response::handlePreflight();
@@ -45,12 +46,16 @@ Config::load(dirname(__DIR__));
 // (ClaudeProvider dla claude-*, OpenAIProvider dla gpt-*). Bez tego .env AI_PROVIDER
 // przebijał panel.
 $providerFactory = new AIProviderFactory();
-$embeddingService = new EmbeddingService();
+$db = PostgresConnection::getInstance();
+
+// CHAT-T-200: blad embeddingu OpenAI -> narzedzia przechodza na tryb leksykalny,
+// a ten alert wysyla mail (1 na epizod, przypomnienie najwczesniej po 6 h).
+$embeddingFailureAlert = new EmbeddingFailureAlert($db, new SettingsStore());
+$embeddingService = new EmbeddingService($embeddingFailureAlert->maybeAlert(...));
 
 $registerTools = require dirname(__DIR__) . '/config/tools.php';
 $toolRegistry = $registerTools($embeddingService);
 
-$db = PostgresConnection::getInstance();
 $pricingService = new PricingService($db);
 $exchangeRateService = new ExchangeRateService($db);
 $usageLogger = new UsageLogger($db, $pricingService, $exchangeRateService);
