@@ -1,0 +1,11 @@
+effort,rozmowa,tura,narzedzia,zadania_api,wejscie,wyjscie,odczyt_cache,zapis_cache,zadania_powyzej_100k,koszt_usd,czas_ms,czas_api_ms,znaki_odpowiedzi,blad,odpowiedzi_z_blokiem_thinking
+low,902,1,search_products,2,2130,576,73207,73207,0,0.010384,7154,3658,348,,1
+low,902,2,get_product_combinations,2,5146,291,146414,0,0,0.002124,2714,2563,450,,0
+low,1153,1,search_products get_product_details get_product_details,3,5456,1371,219621,0,0,0.003427,10846,8224,925,,3
+low,1153,2,search_products search_products,3,29665,1466,219621,0,0,0.005896,9052,8276,1044,,3
+low,1184,1,search_products get_product_combinations get_product_details,3,6905,954,219621,0,0,0.003364,11544,9766,667,,2
+medium,902,1,search_products get_product_combinations,3,5727,1151,219621,0,0,0.003344,8946,6974,752,,3
+medium,902,2,get_product_combinations,2,5146,331,146414,0,0,0.002144,2628,2478,508,,0
+medium,1153,1,get_expert_knowledge search_products search_products,3,17216,2366,219621,0,0,0.005101,15109,12901,1014,,3
+medium,1153,2,search_products search_products search_products,3,31635,1837,219621,0,0,0.006278,13226,9776,1061,,3
+medium,1184,1,search_products get_product_combinations get_product_details,3,6943,1089,219621,0,0,0.003435,12684,10939,758,,2

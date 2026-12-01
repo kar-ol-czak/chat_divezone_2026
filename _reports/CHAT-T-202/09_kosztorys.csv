@@ -1,0 +1,15 @@
+pozycja,A_usd,B_usd,zadania_powyzej_100k,max_usd_x1_25
+haiku_low_main,1.2672,0.5331,1,1.58
+haiku_medium_main,1.3705,0.6364,2,1.71
+judge_low_main,6.4511,,,8.06
+judge_medium_main,6.4511,,,8.06
+haiku_low_info,2.4853,0.8026,0,3.11
+haiku_medium_info,2.648,0.9653,0,3.31
+judge_low_info,11.9132,,,14.89
+judge_medium_info,11.9132,,,14.89
+judge_archival_info,10.8302,,,13.54
+judge_archival_main_calibration_MEASURED,6.7808,,,8.48
+haiku_mutant_no_tools_10,0.1693,0.0837,0,0.21
+judge_mutant_10,0.9632,,,1.2
+RAZEM,63.24,,,
+wariant_tylko_probka_glowna,23.45,,,

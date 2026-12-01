@@ -1,0 +1,8 @@
+miara,wartosc,ci95_dol,ci95_gora
+n_rozmow,74,,
+kappa,0.1268,-0.0882,0.3361
+trafnosc,0.5676,0.4541,0.6743
+spojnosc_powtorki_n,8,,
+spojnosc_powtorki_zgodnosc,0.875,,
+bootstrap_B,10000,,
+ziarno,202,,
