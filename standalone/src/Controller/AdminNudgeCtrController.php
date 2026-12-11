@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace DiveChat\Controller;
 
+use DiveChat\Admin\DateRange;
 use DiveChat\Auth\ServerHmacVerifier;
 use DiveChat\Database\PostgresConnection;
 use DiveChat\Http\Request;
@@ -13,6 +14,10 @@ use DiveChat\Http\Response;
  * Endpoint raportu CTR nudge (CHAT-T-084, ADR-090 faza 2 — sekcja 7 spec).
  *
  * GET /api/admin/nudge-ctr?days=N
+ *
+ * CHAT-T-203 (Chat-163): dodatkowo all=1 albo from/to (YYYY-MM-DD, dni
+ * Europe/Warsaw, oba konce wlacznie), pierwszenstwo all > from/to > days,
+ * bledny zakres = 400, odpowiedz z obiektem `range` (`days` = null poza trybem days).
  *
  * Auth: kanal serwerowy panelu PS (ServerHmacVerifier, sekret DIVECHAT_SERVER_SECRET)
  * + rola 'admin' w divechat_admin_roles. Wzorzec 1:1 z AdminAnalyticsController.
@@ -43,12 +48,17 @@ final class AdminNudgeCtrController
     {
         $this->requireAdmin();
 
-        $days = max(1, min(365, $request->getQueryInt('days', 30)));
-        $rows = $this->fetchMetrics($days);
+        try {
+            $range = DateRange::fromRequest($request);
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        }
+        $rows = $this->fetchMetrics($range);
 
         Response::json([
-            'days' => $days,
+            'days' => $range->days,
             'rows' => $rows,
+            'range' => $range->toArray(),
         ]);
     }
 
@@ -62,10 +72,13 @@ final class AdminNudgeCtrController
      *
      * @return array<int, array<string, mixed>>
      */
-    private function fetchMetrics(int $days): array
+    private function fetchMetrics(DateRange $range): array
     {
-        // (? || ' days')::interval — wzorzec z RateLimiter, bezpieczny dla bind.
-        $interval = ' AND e.created_at > NOW() - (? || \' days\')::interval';
+        // CHAT-T-203: warunek okresu z DateRange. Tryb days = dotychczasowy
+        // `e.created_at > NOW() - (? || ' days')::interval` (operator '>' zachowany).
+        // created_at to TIMESTAMPTZ (pomiar KROK 1a).
+        [$cond, $condParams] = $range->condition('e.created_at', DateRange::COL_TIMESTAMPTZ, '>');
+        $interval = ' AND ' . $cond;
         $sql = <<<SQL
             WITH agg AS (
                 SELECT
@@ -108,8 +121,8 @@ final class AdminNudgeCtrController
             ORDER BY a.bucket, a.ab_active
         SQL;
 
-        $daysStr = (string) $days;
-        $rows = $this->pg->fetchAll($sql, [$daysStr, $daysStr]);
+        // Warunek wystepuje dwa razy (CTE agg i conv), wiec parametry tez dwa razy.
+        $rows = $this->pg->fetchAll($sql, [...$condParams, ...$condParams]);
 
         // Normalizacja typow do JSON (PG zwraca ints jako string przez PDO).
         return array_map(static function (array $r): array {

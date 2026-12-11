@@ -27,6 +27,10 @@ if (!defined('_PS_VERSION_')) {
     exit;
 }
 
+// CHAT-T-203: okres raportu (7/30/90, caly czas, wlasny zakres) dla zakladek
+// Analityka, Atrybucja i CTR zachety. Klasa bez zaleznosci od kontekstu panelu.
+require_once dirname(__FILE__) . '/../../classes/DiveChatPeriod.php';
+
 class AdminDivezoneChatController extends ModuleAdminController
 {
     const HTTP_TIMEOUT_SEC = 10;
@@ -2466,21 +2470,25 @@ JS;
 
     private function renderAnalyticsSection($employeeId)
     {
-        // Whitelist filtrow.
-        $days   = (int) Tools::getValue('days', 30);
-        if (!in_array($days, array(7, 30, 90), true)) {
-            $days = 30;
-        }
+        // CHAT-T-203: okres z jednego miejsca (DiveChatPeriod). `period` = granularnosc.
+        $range  = $this->resolvePeriod();
         $period = (string) Tools::getValue('period', 'daily');
         if (!in_array($period, array('daily', 'weekly', 'monthly'), true)) {
             $period = 'daily';
         }
 
-        // 4 wywolania endpointow.
+        // 4 wywolania endpointow. KPI nie zalezy od okresu. Przy blednym okresie
+        // (CHAT-T-203) endpointy okresowe nie sa wolane — panel pokazuje komunikat.
         $kpi     = $this->callBackend(self::ENDPOINT_COST_KPI, $employeeId);
-        $trend   = $this->callBackend(self::ENDPOINT_COST_TREND . '?period=' . rawurlencode($period) . '&days=' . $days, $employeeId);
-        $byModel = $this->callBackend(self::ENDPOINT_COST_BY_MODEL . '?days=' . $days, $employeeId);
-        $top     = $this->callBackend(self::ENDPOINT_CONVERSATIONS_TOP . '?limit=10&days=' . $days, $employeeId);
+        $trend   = null;
+        $byModel = null;
+        $top     = null;
+        if ($range->isValid()) {
+            $rq      = $range->backendQuery();
+            $trend   = $this->callBackend(self::ENDPOINT_COST_TREND . '?period=' . rawurlencode($period) . '&' . $rq, $employeeId);
+            $byModel = $this->callBackend(self::ENDPOINT_COST_BY_MODEL . '?' . $rq, $employeeId);
+            $top     = $this->callBackend(self::ENDPOINT_CONVERSATIONS_TOP . '?limit=10&' . $rq, $employeeId);
+        }
 
         $html  = '<div class="panel" style="border-top-left-radius:0;">';
         $html .= '<div class="panel-heading"><i class="icon-bar-chart"></i> ' . $this->l('Analityka — koszty i wykorzystanie') . '</div>';
@@ -2496,28 +2504,35 @@ JS;
         }
 
         // Filtry (sekcja a)
-        $html .= $this->renderAnalyticsFilters($days, $period);
+        $html .= $this->renderAnalyticsFilters($range, $period);
 
         // KPI (sekcja b)
         $html .= '<section class="dz-analytics-section">';
         $html .= $this->renderAnalyticsKpiGrid($kpi);
         $html .= '</section>';
 
+        if (!$range->isValid()) {
+            $html .= $this->renderPeriodError($range);
+            $html .= '</div></div>';
+            return $html;
+        }
+        $rangeLabel = htmlspecialchars($this->periodLabel($range), ENT_QUOTES);
+
         // Wykres trendu (sekcja c)
         $html .= '<section class="dz-analytics-section">';
-        $html .= '<h3>' . $this->l('Trend wydatkow') . ' (' . htmlspecialchars($period, ENT_QUOTES) . ', ' . $days . ' ' . $this->l('dni') . ')</h3>';
+        $html .= '<h3>' . $this->l('Trend wydatkow') . ' (' . htmlspecialchars($period, ENT_QUOTES) . ', ' . $rangeLabel . ')</h3>';
         $html .= $this->renderAnalyticsTrendChart($trend);
         $html .= '</section>';
 
         // By-model (sekcja d)
         $html .= '<section class="dz-analytics-section">';
-        $html .= '<h3>' . $this->l('Per model AI') . ' (' . $days . ' ' . $this->l('dni') . ')</h3>';
+        $html .= '<h3>' . $this->l('Per model AI') . ' (' . $rangeLabel . ')</h3>';
         $html .= $this->renderAnalyticsByModelTable($byModel);
         $html .= '</section>';
 
         // Top rozmow (sekcja e, 109a)
         $html .= '<section class="dz-analytics-section">';
-        $html .= '<h3>' . $this->l('TOP 10 najdrozszych rozmow') . ' (' . $days . ' ' . $this->l('dni') . ')</h3>';
+        $html .= '<h3>' . $this->l('TOP 10 najdrozszych rozmow') . ' (' . $rangeLabel . ')</h3>';
         $html .= $this->renderAnalyticsTopConversations($top);
         $html .= '</section>';
 
@@ -2535,37 +2550,31 @@ JS;
     //  - "zaplacone" = os.paid=1 (pr_order_state), NIE o.valid (flaga ksiegowa).
     private function renderAttributionSection($employeeId)
     {
-        // Whitelist filtra okresu — jak w renderAnalyticsSection.
-        $days = (int) Tools::getValue('days', 30);
-        if (!in_array($days, array(7, 30, 90), true)) {
-            $days = 30;
+        // CHAT-T-203: okres z jednego miejsca (DiveChatPeriod), jak w Analityce.
+        $range = $this->resolvePeriod();
+
+        $html  = '<div class="panel" style="border-top-left-radius:0;">';
+        $html .= '<div class="panel-heading"><i class="icon-shopping-cart"></i> ' . $this->l('Atrybucja — sprzedaz z czatu') . $this->periodHeadingSuffix($range) . '</div>';
+        $html .= '<div style="padding:18px;">';
+
+        $html .= $this->renderAttributionFilters($range);
+
+        if (!$range->isValid()) {
+            $html .= $this->renderPeriodError($range);
+            $html .= '</div></div>';
+            return $html;
         }
 
+        // Prefiks z _DB_PREFIX_ (nie hardkodujemy "pr_"). Zapytanie buduje DiveChatPeriod
+        // (CHAT-T-203): $idLang (int), daty wylacznie po walidacji i formatowaniu przez kod,
+        // zadnych surowych wartosci z inputu w SQL.
         $idLang = (int) $this->context->language->id;
-
-        // Prefiks z _DB_PREFIX_ (nie hardkodujemy "pr_"). $days i $idLang to (int) —
-        // bezpieczne do interpolacji; zadnych surowych wartosci z inputu w SQL.
-        $sql = 'SELECT a.id_order, a.chat_session_id, a.attribution_type, a.conversation_last_at,'
-             . ' o.reference, o.total_paid, o.date_add AS order_date, o.current_state,'
-             . ' osl.name AS stan_platnosci, os.paid AS czy_oplacone'
-             . ' FROM `' . _DB_PREFIX_ . 'divechat_order_attribution` a'
-             . ' JOIN `' . _DB_PREFIX_ . 'orders` o ON a.id_order = o.id_order'
-             . ' LEFT JOIN `' . _DB_PREFIX_ . 'order_state` os ON o.current_state = os.id_order_state'
-             . ' LEFT JOIN `' . _DB_PREFIX_ . 'order_state_lang` osl ON os.id_order_state = osl.id_order_state'
-             . ' AND osl.id_lang = ' . $idLang
-             . ' WHERE o.date_add >= DATE_SUB(NOW(), INTERVAL ' . (int) $days . ' DAY)'
-             . ' ORDER BY o.date_add DESC';
+        $sql = $range->attributionSql(_DB_PREFIX_, $idLang);
 
         $rows = Db::getInstance()->executeS($sql);
         if (!is_array($rows)) {
             $rows = array();
         }
-
-        $html  = '<div class="panel" style="border-top-left-radius:0;">';
-        $html .= '<div class="panel-heading"><i class="icon-shopping-cart"></i> ' . $this->l('Atrybucja — sprzedaz z czatu') . ' (' . $days . ' ' . $this->l('dni') . ')</div>';
-        $html .= '<div style="padding:18px;">';
-
-        $html .= $this->renderAttributionFilters($days);
 
         // Nota metodologiczna (ADR-124) — zeby czytajacy wiedzial, co liczymy.
         $html .= '<div style="margin:14px 0;padding:12px 14px;background:#f7f9fa;border:1px solid #e2e6e8;border-radius:4px;font-size:12px;color:#555;line-height:1.55;">';
@@ -2582,24 +2591,17 @@ JS;
         return $html;
     }
 
-    private function renderAttributionFilters($days)
+    private function renderAttributionFilters(DiveChatPeriod $range)
     {
         $token = Tools::getAdminTokenLite('AdminDivezoneChat');
 
-        $html  = '<form method="get" class="dz-analytics-filters" action="">';
+        $html  = '<form method="get" class="dz-analytics-filters" action="" onsubmit="return dzPeriodPrepare(this)">';
         $html .= '<input type="hidden" name="controller" value="AdminDivezoneChat">';
         $html .= '<input type="hidden" name="token" value="' . htmlspecialchars($token, ENT_QUOTES) . '">';
         $html .= '<input type="hidden" name="tab" value="' . self::TAB_ATTRIBUTION . '">';
 
-        $html .= '<div><label for="dz-atr-days">' . $this->l('Okres (dni)') . '</label>';
-        $html .= '<select id="dz-atr-days" name="days" onchange="this.form.submit()">';
-        foreach (array(7, 30, 90) as $d) {
-            $sel = $d === $days ? ' selected' : '';
-            $html .= '<option value="' . $d . '"' . $sel . '>' . $d . '</option>';
-        }
-        $html .= '</select></div>';
+        $html .= $this->renderPeriodSelector('dz-atr', $range, true);
 
-        $html .= '<noscript><button type="submit" style="padding:6px 14px;">' . $this->l('Zastosuj') . '</button></noscript>';
         $html .= '</form>';
         return $html;
     }
@@ -2762,16 +2764,22 @@ JS;
     // + atrybucje conversations.nudge_sid (CHAT-T-085/ADR-092).
     private function renderNudgeCtrSection($employeeId)
     {
-        $days = (int) Tools::getValue('days', 30);
-        if (!in_array($days, array(7, 30, 90), true)) {
-            $days = 30;
-        }
-
-        $response = $this->callBackend(self::ENDPOINT_NUDGE_CTR . '?days=' . $days, $employeeId);
+        // CHAT-T-203: okres z jednego miejsca (DiveChatPeriod).
+        $range = $this->resolvePeriod();
 
         $html  = '<div class="panel" style="border-top-left-radius:0;">';
-        $html .= '<div class="panel-heading"><i class="icon-bar-chart"></i> ' . $this->l('CTR zachety') . ' (' . $days . ' ' . $this->l('dni') . ')</div>';
+        $html .= '<div class="panel-heading"><i class="icon-bar-chart"></i> ' . $this->l('CTR zachety') . $this->periodHeadingSuffix($range) . '</div>';
         $html .= '<div style="padding:18px;">';
+
+        // Bledny okres: komunikat zamiast cichego powrotu do 30 dni, bez wywolania backendu.
+        if (!$range->isValid()) {
+            $html .= $this->renderNudgeCtrFilters($range);
+            $html .= $this->renderPeriodError($range);
+            $html .= '</div></div>';
+            return $html;
+        }
+
+        $response = $this->callBackend(self::ENDPOINT_NUDGE_CTR . '?' . $range->backendQuery(), $employeeId);
 
         // 403 admin-only — spojnie z Analityka.
         if ($this->anyResponseIs403(array($response))) {
@@ -2791,8 +2799,8 @@ JS;
             return $html;
         }
 
-        // Filtr okresu (7/30/90 dni) — taki sam wzor jak Analityka.
-        $html .= $this->renderNudgeCtrFilters($days);
+        // Filtr okresu — taki sam wzor jak Analityka (CHAT-T-203: + caly czas, wlasny zakres).
+        $html .= $this->renderNudgeCtrFilters($range);
 
         // Opis metryk nad tabela (sekcja 7 spec).
         $html .= '<div style="margin:14px 0;padding:12px 14px;background:#f7f9fa;border:1px solid #e2e6e8;border-radius:4px;font-size:12px;color:#555;line-height:1.55;">';
@@ -2812,24 +2820,17 @@ JS;
         return $html;
     }
 
-    private function renderNudgeCtrFilters($days)
+    private function renderNudgeCtrFilters(DiveChatPeriod $range)
     {
         $token = Tools::getAdminTokenLite('AdminDivezoneChat');
 
-        $html  = '<form method="get" class="dz-analytics-filters" action="">';
+        $html  = '<form method="get" class="dz-analytics-filters" action="" onsubmit="return dzPeriodPrepare(this)">';
         $html .= '<input type="hidden" name="controller" value="AdminDivezoneChat">';
         $html .= '<input type="hidden" name="token" value="' . htmlspecialchars($token, ENT_QUOTES) . '">';
         $html .= '<input type="hidden" name="tab" value="' . self::TAB_NUDGE_CTR . '">';
 
-        $html .= '<div><label for="dz-ctr-days">' . $this->l('Okres (dni)') . '</label>';
-        $html .= '<select id="dz-ctr-days" name="days" onchange="this.form.submit()">';
-        foreach (array(7, 30, 90) as $d) {
-            $sel = $d === $days ? ' selected' : '';
-            $html .= '<option value="' . $d . '"' . $sel . '>' . $d . '</option>';
-        }
-        $html .= '</select></div>';
+        $html .= $this->renderPeriodSelector('dz-ctr', $range, true);
 
-        $html .= '<noscript><button type="submit" style="padding:6px 14px;">' . $this->l('Zastosuj') . '</button></noscript>';
         $html .= '</form>';
         return $html;
     }
@@ -2917,22 +2918,148 @@ JS;
         return false;
     }
 
-    private function renderAnalyticsFilters($days, $period)
+    // ============================================================================
+    // CHAT-T-203: wspolny okres dla zakladek Analityka, Atrybucja, CTR zachety.
+    // Walidacja i warunki w DiveChatPeriod (jedno miejsce), tu tylko etykiety,
+    // komunikaty (przez $this->l) i selektor.
+    // ============================================================================
+
+    private function resolvePeriod()
+    {
+        return DiveChatPeriod::fromInput($_GET);
+    }
+
+    /**
+     * Faktyczny okres do naglowkow: "30 dni", "cały czas", "od 2026-08-01 do 2026-08-31".
+     */
+    private function periodLabel(DiveChatPeriod $range)
+    {
+        if ($range->mode === DiveChatPeriod::MODE_ALL) {
+            return $this->l('cały czas');
+        }
+        if ($range->mode === DiveChatPeriod::MODE_CUSTOM) {
+            return $this->l('od') . ' ' . $range->dateFrom . ' ' . $this->l('do') . ' ' . $range->dateTo;
+        }
+        return (int) $range->days . ' ' . $this->l('dni');
+    }
+
+    /**
+     * " (etykieta)" do naglowka panelu; przy blednym okresie pusto (komunikat nizej).
+     */
+    private function periodHeadingSuffix(DiveChatPeriod $range)
+    {
+        if (!$range->isValid()) {
+            return '';
+        }
+        return ' (' . htmlspecialchars($this->periodLabel($range), ENT_QUOTES) . ')';
+    }
+
+    private function renderPeriodError(DiveChatPeriod $range)
+    {
+        switch ($range->error) {
+            case DiveChatPeriod::ERR_MISSING_DATE:
+                $msg = $this->l('Własny zakres wymaga obu dat: od i do.');
+                break;
+            case DiveChatPeriod::ERR_BAD_DATE_FROM:
+                $msg = $this->l('Nieprawidłowa data „od”. Wymagany format RRRR-MM-DD i istniejąca data.');
+                break;
+            case DiveChatPeriod::ERR_BAD_DATE_TO:
+                $msg = $this->l('Nieprawidłowa data „do”. Wymagany format RRRR-MM-DD i istniejąca data.');
+                break;
+            case DiveChatPeriod::ERR_FROM_AFTER_TO:
+                $msg = $this->l('Data „od” jest późniejsza niż data „do”.');
+                break;
+            case DiveChatPeriod::ERR_BAD_DAYS:
+                $msg = $this->l('Nieprawidłowa liczba dni. Dozwolone: 7, 30, 90.');
+                break;
+            default:
+                $msg = $this->l('Nieprawidłowy tryb okresu.');
+        }
+        return '<div class="alert alert-danger" style="margin:14px 0;"><strong>' . $this->l('Nieprawidłowy okres:') . '</strong> '
+            . htmlspecialchars($msg, ENT_QUOTES) . ' ' . $this->l('Dane nie zostały pobrane.') . '</div>';
+    }
+
+    /**
+     * Jeden selektor okresu: 7, 30, 90 dni, Cały czas, Własny zakres (+ pola dat).
+     * GET: range_mode, days (tylko tryb days), date_from/date_to (tylko custom).
+     * Ukryte pola ustawia JS przy zmianie; dzPeriodPrepare wylacza pola nieuzywane
+     * w danym trybie, zeby adres zawieral tylko wlasciwe parametry.
+     *
+     * @param string $idPrefix  prefiks id elementow (dz-ana, dz-atr, dz-ctr)
+     * @param bool   $autoSubmit wyslij formularz od razu po wyborze trybu bez dat
+     */
+    private function renderPeriodSelector($idPrefix, DiveChatPeriod $range, $autoSubmit)
+    {
+        $id = htmlspecialchars($idPrefix, ENT_QUOTES);
+
+        $choice = 'd' . DiveChatPeriod::DEFAULT_DAYS;
+        $modeVal = DiveChatPeriod::MODE_DAYS;
+        $daysVal = DiveChatPeriod::DEFAULT_DAYS;
+        if ($range->mode === DiveChatPeriod::MODE_ALL) {
+            $choice = 'all';
+            $modeVal = DiveChatPeriod::MODE_ALL;
+        } elseif ($range->mode === DiveChatPeriod::MODE_CUSTOM) {
+            $choice = 'custom';
+            $modeVal = DiveChatPeriod::MODE_CUSTOM;
+        } elseif ($range->days !== null) {
+            $choice = 'd' . (int) $range->days;
+            $daysVal = (int) $range->days;
+        }
+
+        $options = array();
+        foreach (DiveChatPeriod::allowedDays() as $d) {
+            $options['d' . $d] = $d . ' ' . $this->l('dni');
+        }
+        $options['all'] = $this->l('Cały czas');
+        $options['custom'] = $this->l('Własny zakres');
+
+        $html  = '<div><label for="' . $id . '-range">' . $this->l('Okres') . '</label>';
+        $html .= '<select id="' . $id . '-range" onchange="dzPeriodChange(this,' . ($autoSubmit ? 'true' : 'false') . ')">';
+        foreach ($options as $val => $lbl) {
+            $sel = $val === $choice ? ' selected' : '';
+            $html .= '<option value="' . htmlspecialchars($val, ENT_QUOTES) . '"' . $sel . '>' . htmlspecialchars($lbl, ENT_QUOTES) . '</option>';
+        }
+        $html .= '</select>';
+        $html .= '<input type="hidden" name="range_mode" value="' . htmlspecialchars($modeVal, ENT_QUOTES) . '">';
+        $html .= '<input type="hidden" name="days" value="' . (int) $daysVal . '">';
+        $html .= '</div>';
+
+        $display = $choice === 'custom' ? '' : 'display:none;';
+        $html .= '<div class="dz-period-custom" style="' . $display . 'gap:8px;align-items:flex-end;">';
+        $html .= '<div style="display:inline-block;margin-right:8px;"><label for="' . $id . '-from">' . $this->l('Data od') . '</label>';
+        $html .= '<input type="date" id="' . $id . '-from" name="date_from" value="' . htmlspecialchars($range->rawFrom, ENT_QUOTES) . '" style="padding:5px 8px;border:1px solid #ccc;border-radius:3px;"></div>';
+        $html .= '<div style="display:inline-block;margin-right:8px;"><label for="' . $id . '-to">' . $this->l('Data do') . '</label>';
+        $html .= '<input type="date" id="' . $id . '-to" name="date_to" value="' . htmlspecialchars($range->rawTo, ENT_QUOTES) . '" style="padding:5px 8px;border:1px solid #ccc;border-radius:3px;"></div>';
+        if ($autoSubmit) {
+            $html .= '<div style="display:inline-block;"><button type="submit" class="btn btn-primary">' . $this->l('Zastosuj') . '</button></div>';
+        }
+        $html .= '</div>';
+
+        $html .= '<script>'
+            . 'function dzPeriodChange(sel,auto){var f=sel.form,v=sel.value;'
+            . 'var rm=f.querySelector(\'input[name="range_mode"]\'),d=f.querySelector(\'input[name="days"]\');'
+            . 'if(v.charAt(0)===\'d\'){rm.value=\'days\';d.value=v.substring(1);}else{rm.value=v;}'
+            . 'var box=f.querySelector(\'.dz-period-custom\');if(box){box.style.display=(v===\'custom\')?\'\':\'none\';}'
+            . 'if(auto&&v!==\'custom\'){dzPeriodPrepare(f);f.submit();}}'
+            . 'function dzPeriodPrepare(f){var rm=f.querySelector(\'input[name="range_mode"]\').value;'
+            . 'f.querySelector(\'input[name="days"]\').disabled=(rm!==\'days\');'
+            . 'var ds=f.querySelectorAll(\'.dz-period-custom input\');'
+            . 'for(var i=0;i<ds.length;i++){ds[i].disabled=(rm!==\'custom\');}return true;}'
+            . '</script>';
+
+        return $html;
+    }
+
+    private function renderAnalyticsFilters(DiveChatPeriod $range, $period)
     {
         $token = Tools::getAdminTokenLite('AdminDivezoneChat');
 
-        $html  = '<form method="get" class="dz-analytics-filters" action="">';
+        $html  = '<form method="get" class="dz-analytics-filters" action="" onsubmit="return dzPeriodPrepare(this)">';
         $html .= '<input type="hidden" name="controller" value="AdminDivezoneChat">';
         $html .= '<input type="hidden" name="token" value="' . htmlspecialchars($token, ENT_QUOTES) . '">';
         $html .= '<input type="hidden" name="tab" value="' . self::TAB_ANALYTICS . '">';
 
-        $html .= '<div><label for="dz-ana-days">' . $this->l('Okres (dni)') . '</label>';
-        $html .= '<select id="dz-ana-days" name="days">';
-        foreach (array(7, 30, 90) as $d) {
-            $sel = $d === $days ? ' selected' : '';
-            $html .= '<option value="' . $d . '"' . $sel . '>' . $d . '</option>';
-        }
-        $html .= '</select></div>';
+        $html .= $this->renderPeriodSelector('dz-ana', $range, false);
 
         $periodLabels = array(
             'daily'   => $this->l('dziennie'),

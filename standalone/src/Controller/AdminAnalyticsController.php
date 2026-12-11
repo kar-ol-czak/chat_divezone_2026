@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace DiveChat\Controller;
 
 use DiveChat\Admin\CostAnalytics;
+use DiveChat\Admin\DateRange;
 use DiveChat\Auth\ServerHmacVerifier;
 use DiveChat\Database\PostgresConnection;
 use DiveChat\Http\Request;
@@ -18,6 +19,11 @@ use DiveChat\Http\Response;
  * - GET /api/admin/cost/trend?period=daily|weekly|monthly&days=30
  * - GET /api/admin/cost/by-model?days=30
  * - GET /api/admin/conversations/top?limit=10&days=30
+ *
+ * CHAT-T-203 (Chat-163): trend, by-model i conversations/top przyjmuja dodatkowo
+ * all=1 albo from/to (YYYY-MM-DD, dni Europe/Warsaw, oba konce wlacznie).
+ * Pierwszenstwo all > from/to > days. Bledny zakres = 400. Odpowiedz ma nowy
+ * obiekt `range`; dotychczasowe klucze bez zmian (`days` = null poza trybem days).
  *
  * Auth (CHAT-T-044/049, ADR-068): kanal serwerowy panelu PS — ServerHmacVerifier
  * (X-DiveChat-Server-Token/-Employee/-Time, sekret DIVECHAT_SERVER_SECRET).
@@ -51,20 +57,23 @@ final class AdminAnalyticsController
             Response::error('Nieprawidłowy period. Dozwolone: daily, weekly, monthly', 400);
         }
 
-        $days = max(1, min(365, $request->getQueryInt('days', 30)));
+        $range = $this->resolveRange($request);
 
-        Response::json($this->analytics->trend($period, $days));
+        $result = $this->analytics->trendInRange($period, $range);
+        $result['range'] = $range->toArray();
+        Response::json($result);
     }
 
     public function byModel(Request $request): void
     {
         $this->requireAdmin();
 
-        $days = max(1, min(365, $request->getQueryInt('days', 30)));
+        $range = $this->resolveRange($request);
 
         Response::json([
-            'days' => $days,
-            'models' => $this->analytics->byModel($days),
+            'days' => $range->days,
+            'models' => $this->analytics->byModelInRange($range),
+            'range' => $range->toArray(),
         ]);
     }
 
@@ -73,13 +82,27 @@ final class AdminAnalyticsController
         $this->requireAdmin();
 
         $limit = max(1, min(100, $request->getQueryInt('limit', 10)));
-        $days = max(1, min(365, $request->getQueryInt('days', 30)));
+        $range = $this->resolveRange($request);
 
         Response::json([
             'limit' => $limit,
-            'days' => $days,
-            'conversations' => $this->analytics->topConversations($limit, $days),
+            'days' => $range->days,
+            'conversations' => $this->analytics->topConversationsInRange($limit, $range),
+            'range' => $range->toArray(),
         ]);
+    }
+
+    /**
+     * CHAT-T-203: okres z GET (all|from/to|days). Bledny zakres -> 400 z komunikatem,
+     * bez cichego powrotu do 30 dni. Response::error konczy `exit`.
+     */
+    private function resolveRange(Request $request): DateRange
+    {
+        try {
+            return DateRange::fromRequest($request);
+        } catch (\InvalidArgumentException $e) {
+            Response::error($e->getMessage(), 400);
+        }
     }
 
     /**

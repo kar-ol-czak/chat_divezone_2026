@@ -62,6 +62,18 @@ final class CostAnalytics
      */
     public function trend(string $period, int $days): array
     {
+        return $this->trendInRange($period, DateRange::days($days));
+    }
+
+    /**
+     * CHAT-T-203: trend dla dowolnego okresu (days|all|custom). Kubelki bez zmian.
+     * Klucz `days` = liczba dni tylko w trybie days, inaczej null; okres opisuje `range`.
+     *
+     * @return array<string, mixed>
+     */
+    public function trendInRange(string $period, DateRange $range): array
+    {
+        [$where, $whereParams] = $range->condition('mu.created_at', DateRange::COL_TIMESTAMP_UTC);
         $bucket = match ($period) {
             'weekly' => "DATE_TRUNC('week', mu.created_at)::date",
             'monthly' => "DATE_TRUNC('month', mu.created_at)::date",
@@ -77,10 +89,10 @@ final class CostAnalytics
                 COUNT(*) AS messages,
                 COUNT(DISTINCT mu.conversation_id) AS conversations
              FROM divechat_message_usage mu
-             WHERE mu.created_at >= NOW() - (? || ' days')::interval
+             WHERE {$where}
              GROUP BY {$bucket}
              ORDER BY date ASC",
-            [(string) $days],
+            $whereParams,
         );
 
         $data = [];
@@ -106,7 +118,7 @@ final class CostAnalytics
 
         return [
             'period' => $period,
-            'days' => $days,
+            'days' => $range->days,
             'currency_pln_rate' => round($rate, 4),
             'data' => $data,
             'totals' => [
@@ -125,6 +137,17 @@ final class CostAnalytics
      */
     public function topConversations(int $limit, int $days): array
     {
+        return $this->topConversationsInRange($limit, DateRange::days($days));
+    }
+
+    /**
+     * CHAT-T-203: TOP N dla dowolnego okresu (days|all|custom).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function topConversationsInRange(int $limit, DateRange $range): array
+    {
+        [$where, $whereParams] = $range->condition('c.started_at', DateRange::COL_TIMESTAMPTZ);
         $rate = $this->exchangeRates->getUsdToPln();
 
         // CHAT-T-122 (ADR-110 18a): pomijaj etykiety przyciskow chipow target:ai
@@ -132,7 +155,7 @@ final class CostAnalytics
         // pomijany. Placeholder labeli jest PIERWSZY (podzapytanie w SELECT przed
         // WHERE/LIMIT), wiec idzie na poczatek params.
         $excludeSql = '';
-        $params = [(string) $days, $limit];
+        $params = [...$whereParams, $limit];
         $labels = ChipAiLabelProvider::fetchLabels($this->db);
         if ($labels !== []) {
             $excludeSql = ' AND m.content <> ALL(?::text[])';
@@ -151,7 +174,7 @@ final class CostAnalytics
                  WHERE m.conversation_id = c.id AND m.role = 'user'{$excludeSql}
                  ORDER BY m.created_at, m.id LIMIT 1) AS first_user_message
              FROM divechat_conversations c
-             WHERE c.started_at >= NOW() - (? || ' days')::interval
+             WHERE {$where}
                AND c.estimated_cost > 0
              ORDER BY c.estimated_cost DESC
              LIMIT ?",
@@ -181,6 +204,17 @@ final class CostAnalytics
      */
     public function byModel(int $days): array
     {
+        return $this->byModelInRange(DateRange::days($days));
+    }
+
+    /**
+     * CHAT-T-203: breakdown per model dla dowolnego okresu (days|all|custom).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function byModelInRange(DateRange $range): array
+    {
+        [$where, $whereParams] = $range->condition('mu.created_at', DateRange::COL_TIMESTAMP_UTC);
         $rate = $this->exchangeRates->getUsdToPln();
 
         $rows = $this->db->fetchAll(
@@ -193,10 +227,10 @@ final class CostAnalytics
                 SUM(mu.cost_total_usd) AS cost_usd,
                 AVG(mu.latency_ms) FILTER (WHERE mu.latency_ms IS NOT NULL) AS avg_latency_ms
              FROM divechat_message_usage mu
-             WHERE mu.created_at >= NOW() - (? || ' days')::interval
+             WHERE {$where}
              GROUP BY mu.model_id
              ORDER BY cost_usd DESC",
-            [(string) $days],
+            $whereParams,
         );
 
         return array_map(function (array $r) use ($rate): array {
