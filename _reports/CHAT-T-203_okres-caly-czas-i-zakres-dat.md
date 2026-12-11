@@ -1,11 +1,11 @@
-═══ CHAT-T-203 · backend · [KROK 6 / STOP] ═══
+═══ CHAT-T-203 · backend · [DEPLOYED] ═══
 
-# CHAT-T-203: okres „Cały czas” i własny zakres dat w Analityce, Atrybucji i CTR zachęty. Raport cząstkowy na STOP (ADR-089)
+# CHAT-T-203: okres „Cały czas” i własny zakres dat w Analityce, Atrybucji i CTR zachęty
 
 Instancja: backend (CC). Data: 2026-12-11. Zlecenie: `_instances/backend/tasks/CHAT-T-203_BACKEND_okres-caly-czas-i-zakres-dat.md` (commit 51a1ac5, 10 kroków, kompletne).
-Stan: KROK 0 do KROK 5 wykonane, **KROK 6 STOP. Czekam na „deployuj”.** Na produkcji nic nie zmieniłem.
+Stan: **DEPLOYED w obu światach** 2026-12-11 (backend 10:13 UTC, moduł 10:15 UTC, po „deployuj” Karola). KROK 0 do KROK 9 wykonane. Sekcje 0–9 to stan na STOP (commit ffa9e5a), sekcje 10–14 to wdrożenie i weryfikacja.
 
-Kod NIE jest zacommitowany (commit `feat(CHAT-T-203)` przewiduje KROK 9, po wdrożeniu). Ten commit obejmuje wyłącznie ten raport i plik recenzji Codex.
+**Czeka na Karola:** deklaracja Sentinela (sekcja 12, dwa bloki), decyzja o kluczu purge LSCache (sekcja 13), decyzje z sekcji 4 pkt 3 i z sekcji 2 (`days`=null), znaleziska poboczne (sekcja 8), kwarantanny cache do usunięcia (sekcja 10).
 
 ## 0. Stan repo (KROK 0)
 
@@ -165,5 +165,98 @@ Kolejność (KROK 7): najpierw backend i smoke `/api/health` oraz 4 endpointy, d
 
 `_diag_local/t203/`: `ref_pg.sql`, `ref_pg_top.sql`, `ref_pg_nudge.sql`, `ref_mysql.sql` z wynikami `.out`, `call_prod.php`/`call_prod.sh` (wywołanie kanałem serwerowym, sekret czytany po stronie serwera), `k1d_before.json`, `parity_backend.php`/`.json`, `old_*.php` (kopie HEAD do kontroli dodatniej), `module_sql.php`, `module_test.py`/`.json`, `render_selector.php`, `selector.js`, `selector_test.js`. Lokalna baza testowa `t203_daterange` (PG14).
 
+## 10. Wdrożenie (KROK 7)
+
+Rozbieżność z `CLAUDE.md` projektu: mapa infrastruktury mówi, że moduł w `newtmp2` wgrywa ręcznie Karol, a zlecenie KROK 7.2 każe zrobić to CC. Moduł wgrałem według zlecenia, po „deployuj”.
+
+**Backend (7.1)**, 2026-12-11 10:13 UTC:
+- Przed: md5 produkcji = HEAD (`6c5ce645…`, `c12b3639…`, `daace450…`), `DateRange.php` nie istniał, health 200.
+- Kopia: `~/public_html/chat.divezone.pl/_deploy_bak/CHAT-T-203_20261211-101321/src/{Admin,Controller}/` (3 pliki, md5 = oryginały).
+- Pierwsza próba rsync nie przesłała nic, bo openrsync na macOS nie zna `--chmod=F644`. Produkcja bez zmian, health 200. Ponowiłem bez tej flagi (uprawnienia lokalne i produkcyjne to 644).
+- Kolejność: najpierw `DateRange.php` (md5 `46931a4f…`, `php -l` ea-php84), potem 3 pozostałe pliki. `rsync -R -t`, port 5739, bez `--delete`.
+- `check_deploy.py <plik> --grep CHAT-T-203` dla 4 plików: md5 ZGODNE, `php -l` czysto, marker OBECNY, `/api/health` 200 (`postgres:true`, `mysql:true`).
+- `dump-autoload` nie był potrzebny (PSR-4, autoloader nieautorytatywny). Pliki vendora bez zmian.
+
+**Moduł (7.2)**, 10:15 UTC, po zielonym backendzie (sekcja 11):
+- Przed: md5 kontrolera = HEAD (`472701c6…`).
+- Kopia: `~/_deploy_bak/CHAT-T-203_20261211-101321_newtmp2_divezone_chat/controllers/admin/AdminDivezoneChatController.php` (md5 = oryginał).
+- Kolejność: najpierw `classes/DiveChatPeriod.php`, potem kontroler. `rsync -R -t --exclude config_pl.xml`, port 5739, bez `--delete`.
+- `check_deploy.py --grep CHAT-T-203` dla obu: md5 ZGODNE (`2bedc387…`, `686c95b5…`), marker OBECNY, health 200. Dodatkowo `php -l` na **ea-php72** (runtime sklepu): czysto.
+- Uwaga: `rsync -R -t` ustawił mtime katalogów `modules/`, `modules/divezone_chat/`, `classes/`, `controllers/admin/` na lokalne. Uprawnienia i zawartość katalogów bez zmian.
+- Cache PrestaShop: `var/cache/prod` (282 MB) **przeniesiony** (`mv`, nie `rm`) do `~/public_html/newtmp2/var/cache/prod.CHAT-T-203_20261211-101321`. Obok leży wcześniejsza kwarantanna `prod.CHAT-T-199_20261201-132452`. Obie czekają na decyzję Karola o usunięciu.
+- LSCache: `purge_litespeed.php?all=1` (md5 lokalny = produkcja `e91ba890…`), klucz przez `curl -K -` ze stdin. Odpowiedź 10:16:15 UTC: HTTP 200, `OK: pełny flush (awaryjny).`
+
+## 11. Weryfikacja na produkcji (KROK 8)
+
+Kanał serwerowy, ten sam podpis co `callBackend`, employee 2, 10:14:38 UTC. Surowe odpowiedzi: `_diag_local/t203/k8_after.json`.
+
+| endpoint | 2026-11-01..30 | 2026-10-24..26 | 2026-10-25 | `all=1` |
+|---|---|---|---|---|
+| trend (wiad. / USD) | 577 / 56,838974 = ref | 153 / 15,574449 = ref | 50 / 5,726038 = ref | 8537 / 639,10441 = ref 8517 / 638,305830 **+ 20 wiad. / 0,798580 USD po T0** |
+| by-model | sonnet-5 577 = ref | 153 = ref | 50 = ref | 5 modeli = ref, sonnet-5 5026 = 5006 + 20 po T0 |
+| conversations/top | lista = ref | lista = ref | 4 rozmowy = ref | lista = ref (identyczna) |
+| nudge-ctr | 39628·362·16782 = ref | 7369·86·3151 = ref | 2606·34·1153 = ref | v1/false 398170·3497·160607 = ref **+ 254·2·71 sesji po T0**, pozostałe 3 wiersze = ref |
+
+- Rekordy po T0 policzone jawnie, okno [09:00, 10:14:38) UTC: zużycie 20 wpisów / 0,798580 USD (wszystkie sonnet-5), nudge v1/false 254 shown, 2 click, 71 dismiss (unikalne sesje, 0 sesji z tym samym zdarzeniem sprzed T0). Nowych rozmów w TOP brak.
+- `days=30` we wszystkich czterech: te same klucze, ta sama kolejność i te same typy co przed zmianą (`k1d_before.json`), `days: 30`. Jedyna różnica to dodany `range` (`{"mode":"days","days":30,"from":null,"to":null}`).
+- `from=2026-13-01&to=2026-12-01` → **400** we wszystkich czterech (komunikat „Nieprawidłowa data from…”). Sam `from=2026-11-01` → **400** we wszystkich czterech („Zakres dat wymaga obu parametrów…”). `from[]=x` → 400 (poprawka po recenzji działa). `cost/kpi` → 200.
+- Stary `AdminController`: `routes.php` (lokalnie i na produkcji) ma do niego tylko trasę `GET /api/admin/conversations/{id}` (`conversationDetail`), żadnej do `trend`/`byModel`/`topConversations`. Zgodność starych sygnatur sprawdzona w KROK 4 (identyczny wynik).
+
+**Moduł na produkcyjnym pliku** (bootstrap sklepu ea-php72, sesja `Db::getInstance()` sklepu, tylko SELECT, `k8_module.json`):
+
+| przypadek | produkcja | lokalnie / referencja |
+|---|---|---|
+| 2026-11-01..30 | 43 / 51278,42 | 43 / 51278,42 |
+| 2026-10-24..26 | 0 | 0 |
+| 2026-10-25 | 0 | 0 |
+| 2026-12-01..10 | 20 / 19344,37 | 20 / 19344,37 |
+| Cały czas | 283 / 302243,47 | 281 / 301099,33 + 2 zamówienia po T0 (128500 425,54 i 128501 718,60, razem 1144,14) |
+| 30 dni, `NOW()`=T0 | 42 / 44793,27 | 40 / 43649,13 + te same 2 zamówienia po T0 (górnej granicy brak) |
+
+Render zakładek z produkcyjnego kontrolera (atrapa bez konstruktora PS, z kontekstem i translatorem sklepu, Analityka i CTR z realnymi wywołaniami backendu):
+- Atrybucja: nagłówek „(od 2026-11-01 do 2026-11-30)” z 43 wierszami, „(cały czas)” z 283, „(30 dni)”. Zakres 2026-12-02..12-01: komunikat błędu i zero wierszy.
+- Analityka: nagłówki h3 „Trend wydatkow (weekly, od 2026-11-01 do 2026-11-30)”, „Per model AI (…)”, „TOP 10 … (…)”, analogicznie „cały czas” i „30 dni”. Granularność `weekly` przetrwała zmianę okresu.
+- CTR zachęty: „CTR zachety (od 2026-11-01 do 2026-11-30)”, „(cały czas)”, „(30 dni)”. Zakres 2026-13-01: komunikat błędu, sekcje okresowe nie są wołane.
+- Brak 403 i brak komunikatów o błędach backendu. Jedyne „Brak danych” w HTML to tekst zapasowy JS wykresu.
+
+**Nie sprawdzone:** render w przeglądarce w zalogowanym panelu Karola i kliknięcie selektora (JS sprawdzony na atrapie DOM, sekcja 3). Proszę o twardy refresh / incognito przy pierwszym wejściu.
+
+## 12. Deklaracja Sentinela (do uruchomienia przez Karola)
+
+Deploy dotknął dwóch drzew, więc są dwa osobne bloki. Pliki vendora się nie zmieniły (bez `dump-autoload`).
+
+```
+# Lista tylko-do-odczytu w /dev/shm (/tmp ma noexec)
+printf '%s\n' \
+  /home/divezone/public_html/chat.divezone.pl/src/Admin/DateRange.php \
+  /home/divezone/public_html/chat.divezone.pl/src/Admin/CostAnalytics.php \
+  /home/divezone/public_html/chat.divezone.pl/src/Controller/AdminAnalyticsController.php \
+  /home/divezone/public_html/chat.divezone.pl/src/Controller/AdminNudgeCtrController.php \
+  > /dev/shm/decl_chat.txt
+~/security/rebaseline.sh declared chat.divezone.pl --files /dev/shm/decl_chat.txt
+# → zapyta [tak/NIE], wpisz: tak
+```
+
+```
+printf '%s\n' \
+  /home/divezone/public_html/newtmp2/modules/divezone_chat/classes/DiveChatPeriod.php \
+  /home/divezone/public_html/newtmp2/modules/divezone_chat/controllers/admin/AdminDivezoneChatController.php \
+  > /dev/shm/decl_prod.txt
+~/security/rebaseline.sh declared prod --files /dev/shm/decl_prod.txt
+# → zapyta [tak/NIE], wpisz: tak
+```
+
+Kwarantanna `var/cache/prod.CHAT-T-203_20261211-101321` zawiera skompilowany cache PHP pod `var/cache/`, który Sentinel wyklucza (selftest P1/P11, jak przy CHAT-T-199). Jeśli o :07 przyjdzie alert o tej ścieżce, przyczyną jest ta kwarantanna.
+
+## 13. Zdarzenie: klucz purge LSCache w wyjściu narzędzia
+
+Przy sprawdzaniu, jak `purge_litespeed.php` przyjmuje klucz, wypisałem `grep` z filtrem maskującym, który nie zadziałał (BSD sed nie obsługuje `\s`). Wartość `PURGE_KEY` pojawiła się w wyniku narzędzia w sesji CC. Nie trafiła do żadnego pliku w repo, raportu, commita ani na serwer. Sam flush przekazywał klucz już przez stdin (`curl -K -`). Plik `purge_litespeed.php` to niezacommitowana zmiana innej sesji, więc go nie ruszałem. **Decyzja o rotacji klucza należy do Karola** (reguła: przy wycieku najpierw rotacja). Transkrypt sesji leży lokalnie i przeszedł przez API modelu.
+
+## 14. Dokumentacja i git (KROK 9)
+
+- `_docs/44`: nie opisuje endpointów analityki ani zapytania atrybucji, więc nie dopisywałem tam kontraktu. W sekcji PUŁAPKI dopisałem jedną pozycję: typy i strefy `message_usage.created_at` (naiwny UTC), `started_at`/`nudge_events.created_at` (timestamptz), `orders.date_add` (Warszawa) i kubełki trendu w dniach UTC, z dowodem.
+- `_docs/21`: wpis 4.39 na górze.
+- Commity: `feat(CHAT-T-203)` (6 plików kodu + test), `docs(CHAT-T-203)` (`_docs/21`, `_docs/44`, ten raport). Pliki robocze `_diag_local/t203/` zostają poza repo (sekcja 9), razem z nowymi `k8_after.json`, `k8_module.json`, `k8_module_render_ana_ctr.json`.
+
 raport: _reports/CHAT-T-203_okres-caly-czas-i-zakres-dat.md
-═══ CHAT-T-203 · backend · [KROK 6 / STOP] ═══
+═══ CHAT-T-203 · backend · [DEPLOYED] ═══
