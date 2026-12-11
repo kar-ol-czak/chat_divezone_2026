@@ -166,6 +166,8 @@ Katalog biegów: `/Users/karol/Documents/3_DIVEZONE/Aplikacje/_CC_BIEGI_CHAT/` (
     R=/Users/karol/Documents/3_DIVEZONE/Aplikacje/_CC_BIEGI_CHAT/REVIEW_<ZADANIE>; mkdir -p -m 700 "$R"
     nohup codex exec --skip-git-repo-check -s read-only -m gpt-5.6-sol -c model_reasoning_effort=high "$(cat $R/pakiet_N.md)" > $R/codex_N.md 2> $R/codex_N.log < /dev/null &
 
+**Recenzja zadania dotykającego sekretu** (np. `purge_litespeed.php`, `.env`): recenzent czyta pliki w całości, prośba „pomiń linię z kluczem” nic nie gwarantuje, a treść idzie do zewnętrznego modelu. Daj mu osobny katalog z kopią speca i kopią pliku z kluczem zastąpionym placeholderem, uruchom z tego katalogu i sprawdź `grep -c -F -f` brak wartości w kopii. Źródło: CHAT-T-205, 2026-12-11 (pierwszy bieg AGY przerwany, zdążył przeczytać tylko spec i dokumentację, klucz nie wyszedł).
+
 Pusty `codex_N.md`: sprawdź `tail $R/codex_N.log`, bo Codex potrafi wyczerpać limit („You've hit your usage limit”).
 
 **Recenzja zastępcza AGY** (gdy Codex ma limit). Pakiet zaczyna się linią: „WAŻNE: nie uruchamiasz żadnych poleceń terminala. Używasz wyłącznie narzędzia odczytu plików.” Dopisz limit długości, np. „najwyżej 1200 słów”, bo przy `--print-timeout 900s` odpowiedź bywała ucinana.
