@@ -22,7 +22,7 @@
 //   ?tag=<goły>[,<goły>...]  → dowolny surowy tag (whitelist ^[A-Za-z0-9]{1,20}$)
 //   ?all=1                   → awaryjny pełny flush "*" (NIE domyślny)
 //   ?prefix=PSxxxxx          → override prefiksu (walidacja ^PS[0-9a-f]{5}$), domyślnie liczony runtime
-// Zabezpieczenie: ?k=<KLUCZ> + hash_equals. NOWY klucz — NIE kopiować starego z flush_all.
+// Zabezpieczenie: nagłówek HTTP X-Purge-Key + hash_equals (CHAT-T-205). Parametr k w adresie → 403. NOWY klucz — NIE kopiować starego z flush_all.
 
 // ── KLUCZ DOSTĘPU (NOWY, nie z flush_all_litespeed.php) ─────────────────────────
 // TODO(Karol): ustaw własny sekret przed deployem do root newtmp2.
@@ -31,10 +31,22 @@ const PURGE_KEY = 'ZMIEN_MNIE_CHAT_T_127';
 header('Content-Type: text/plain; charset=utf-8');
 
 // ── Autoryzacja ────────────────────────────────────────────────────────────────
-$providedKey = isset($_GET['k']) && is_string($_GET['k']) ? $_GET['k'] : '';
-if (!hash_equals(PURGE_KEY, $providedKey)) {
+header('Cache-Control: no-store');
+// CHAT-T-205: klucz WYŁĄCZNIE z nagłówka X-Purge-Key. Parametr k w adresie (w każdej postaci) zapisuje się w logu dostępowym, więc 403.
+if (array_key_exists('k', $_GET)) {
     http_response_code(403);
-    echo "403 Forbidden: zły lub brak klucza (?k=).\n";
+    echo "403 Forbidden: klucz w adresie niedozwolony, użyj nagłówka X-Purge-Key.\n";
+    exit;
+}
+if (PURGE_KEY === '' || PURGE_KEY === 'ZMIEN_MNIE_CHAT_T_127') {
+    http_response_code(500);
+    echo "500: PURGE_KEY nieustawiony (pusty albo placeholder z repo), skrypt nie działa.\n";
+    exit;
+}
+$providedKey = isset($_SERVER['HTTP_X_PURGE_KEY']) && is_string($_SERVER['HTTP_X_PURGE_KEY']) ? $_SERVER['HTTP_X_PURGE_KEY'] : '';
+if ($providedKey === '' || !hash_equals(PURGE_KEY, $providedKey)) {
+    http_response_code(403);
+    echo "403 Forbidden: zły lub brak klucza (nagłówek X-Purge-Key).\n";
     exit;
 }
 
@@ -131,7 +143,7 @@ $tags = array_values(array_unique($tags));
 if (empty($tags)) {
     http_response_code(400);
     echo "400 Bad Request: brak poprawnych tagów do purge — nic nie wysłano.\n";
-    echo "Użycie: ?k=KLUCZ&product=123,124&manufacturer=7 | &home=1 | &search=1 | &tag=SR | &all=1\n";
+    echo "Użycie: nagłówek X-Purge-Key: KLUCZ oraz ?product=123,124&manufacturer=7 | &home=1 | &search=1 | &tag=SR | &all=1\n";
     exit;
 }
 
