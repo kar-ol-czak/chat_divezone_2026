@@ -1,10 +1,11 @@
-═══ CHAT-T-205 · INTEGRATION · STOP (KROK 2) ═══
+═══ CHAT-T-205 · INTEGRATION · DEPLOYED ═══
 
 # CHAT-T-205: klucz purge LSCache w nagłówku X-Purge-Key zamiast `?k=`
 
 Data: 2026-12-11. Zlecenie: `_instances/integration/tasks/CHAT-T-205_INTEGRATION_klucz-purge-w-naglowku.md` (commit e619ccd, 7 kroków, kompletne). Bazowy HEAD: e619ccd.
 
-**Status: STOP po KROK 2 (ADR-089). Na produkcji, na DEV i w lokalnym pliku z kluczem nic nie zmieniłem. Czekam na „deployuj” i na odpowiedzi Q1 i Q2.**
+**Status: DEPLOYED na PROD i DEV (2026-12-12 07:46:51 CET), zweryfikowane. Deklaracja Sentinela czeka na Karola (KROK 5).**
+Raport STOP (KROK 0–2): commit 707b5f2. Decyzje po STOP: „deployuj”, Q1 = Q260a (PROD i DEV teraz, skryptu KNR nie ruszam, kartę dla KNR zakłada architekt), Q2 = `CLAUDE.md`, Q3 = bez rotacji (logi czyta to samo konto, które ma klucz w pliku, a Cloudflare widzi także nagłówki).
 
 Wartości klucza w tym raporcie nie ma. Klucz opisuję długością i pierwszymi 16 znakami sumy sha256 wartości (`sha16`): 64 znaki, `sha16 c53b4b17a2de6c48` (ta sama wartość co po CHAT-T-204). Zgodne wartości mają: `.env`, lokalny plik PHP, PROD i DEV.
 
@@ -161,21 +162,79 @@ printf 'url = "https://divezone.pl/purge_litespeed.php?%s&cb=%s"\nheader = "X-Pu
 - Git: nowy commit odwracający (`git revert`), bez `--amend`.
 - Wycofanie bezwarunkowe, jeśli w KROK 4 nagłówek z poprawnym kluczem przez publiczny adres nie da 200.
 
-## Pytania do Karola
+## Pytania do Karola (stan z KROK 2, rozstrzygnięte wyżej)
 - **Q1 (wymagane przed deployem).** `Konkurs_na_recenzje/dev/purge_dev.sh` (DEV, repo KNR) po zmianie dostanie 403. Zgodnie ze zleceniem go nie zmieniam. Opcje: (a) wdrożyć na PROD i DEV, a KNR dostaje osobne zadanie: przenieść klucz do linii `header` w `curl -K -`, jedna linia, `sed` wyciągający klucz działa dalej. (b) wdrożyć tylko na PROD, DEV zostaje na `?k=` do czasu zmiany w KNR (wtedy PROD i DEV przestają być identyczne, wbrew 2.4). Rekomendacja: **(a)**. Skrypt służy tylko testom DEV w KNR i nie ma go w żadnym cronie.
 - **Q2.** Miejsce dokumentacji procedury: `CLAUDE.md` sekcja „CACHE po wdrożeniu do modułu (newtmp2)”, 3 linie z wywołaniem wyżej. Inne miejsce opisu procedury w repo nie istnieje. Proszę o potwierdzenie.
 - **Q3 (informacja, poza zakresem).** Bieżąca wartość klucza leży w logu dostępowym w 3 żądaniach (CHAT-T-204 PROD i DEV, KROK 1 tego zadania) i przeszła przez Cloudflare w adresie. Zmiana na nagłówek zatrzymuje dopływ nowych wpisów, starych nie usuwa. Propozycja: rotacja klucza po wdrożeniu, osobne zadanie, już tylko przez nagłówek. Druga sprawa: log ModSecurity (dziś nieaktywny) zapisuje nagłówki żądań.
 
+## KROK 3: wdrożenie (2026-12-12)
+- Backup: `~/_deploy_bak/CHAT-T-205_20261212-074645/purge_litespeed.php.newtmp2.bak` i `.dev.bak`. Katalog `700`, pliki `600`, poza docrootem, bez rozszerzenia `.php`. `cmp` z oryginałem: zgodne, sha256 `38cfe5a8c3d95f25` (oba).
+- Transformacja na serwerze: `transform.py` (base64 do `/dev/shm`, `/usr/bin/python3.12 -I`) na żywym pliku, wynik w `/dev/shm`. Klucz nie opuszczał serwera. Kontrole przed podmianą: `ea-php72 -l` bez błędów, sha256 wyniku `3d2c9027e43b1a0e` (PROD i DEV) równy sha256 tej samej transformacji lokalnej kopii, `sha16` wartości przed i po `c53b4b17a2de6c48`.
+- Podmiana `cat tmp > plik`, 07:46:51 CET, PROD i DEV. Po zapisie: 7166 B, `divezone:divezone 644`, md5 `3c2d2408117d16ccb5f385d2c2e07fb5`, sha256 `3d2c9027e43b1a0e`, `ea-php72 -l`: „No syntax errors detected”. `/dev/shm/t205_*` = 0.
+- Lokalna kopia: `python3 -I /tmp/t205.*/transform.py <plik> <plik>`, zgodnie z planem. Wynik: sha256 `3d2c9027e43b1a0e` (= PROD = DEV), `sha16` wartości `c53b4b17a2de6c48` (bez zmian), `php -l` bez błędów. Wpis `bashEditDiff` nr 451 w transkrypcie: hunki `-22,7`, `-31,10`, `-131,7`, w żadnym nie ma linii `const PURGE_KEY`. Kontrola wystąpień wartości po zmianie: transkrypt 0, `stream.jsonl` 0, `stream_deploy.jsonl` 0, transkrypty projektu z wartością 0.
+- Wywołujący z repo czatu: procedura w `CLAUDE.md` (KROK 6). `Konkurs_na_recenzje/dev/purge_dev.sh` nie ruszony (Q260a).
+
+## KROK 4: weryfikacja (okno 2026-12-12 07:46:59–07:47:54 CET)
+Test dodatni na PROD wykonałem dokładnie wywołaniem z nowej procedury w `CLAUDE.md`, przez publiczny adres (Cloudflare → LiteSpeed), z kluczem z `.env`: **HTTP 200**, `OK: purge 1 tag(ów).`, `Nagłówek: X-Litespeed-Purge2: tag=PSd6615_T205NOOP`. **Nagłówek `X-Purge-Key` dochodzi do PHP.**
+
+Przypadki negatywne (skrypt `neg.sh`, klucz tylko w konfiguracji `curl -K -` na stdin). PROD z Maca przez publiczny adres. DEV z serwera, `--resolve dev.divezone.pl:443:193.93.88.95 -k`, klucz czytany na serwerze z pliku DEV do zmiennej.
+
+| Przypadek | PROD | DEV |
+|---|---|---|
+| nagłówek poprawny | 200 | 200 |
+| nagłówek poprawny + `?k=` puste | 403 „klucz w adresie niedozwolony…” | 403 |
+| nagłówek poprawny + `?k=0` | 403 | 403 |
+| nagłówek poprawny + `?k[]=x` | 403 | 403 |
+| `?k=<wabik>` bez nagłówka | 403 „klucz w adresie niedozwolony…” | 403 |
+| `?k=<wabik>` + nagłówek poprawny | 403 | 403 |
+| nagłówek zły | 403 „zły lub brak klucza (nagłówek X-Purge-Key)” | 403 |
+| brak klucza | 403 | 403 |
+
+- **Odstępstwo od litery zlecenia (jawnie).** Przypadki „`?k=` z poprawnym kluczem” wykonałem na PROD i DEV z wabikiem (losowe 64 znaki hex, `openssl rand`) zamiast prawdziwego klucza. Powód: prawdziwy klucz w adresie zapisałby się w logu dostępowym. To łamałoby kryterium „zero wystąpień w logu z okna testu” i odtworzyło problem, który to zadanie usuwa. Nowy kod odrzuca `k` (`array_key_exists`) przed jakimkolwiek porównaniem, więc wartość nie wpływa na wynik. Wariant z poprawnym kluczem w adresie przeszedł lokalnie (`php -S`, klucz testowy: 403). Na produkcji przed zmianą ta sama ścieżka dawała 200 (KROK 1).
+- `Cache-Control`: każda odpowiedź PROD i DEV ma `no-cache, no-store, must-revalidate`, czyli zawiera `no-store`. Taką samą wartość widać przed zmianą (KROK 1), więc serwer nadpisuje albo scala nagłówek ze skryptu. Przez publiczną trasę nie da się odróżnić, czy `no-store` pochodzi ze skryptu. Lokalnie (`php -S`) skrypt wysyła `Cache-Control: no-store` przy każdym kodzie.
+- **Moja pomyłka w trakcie (jawnie):** pierwszy przebieg `neg.sh` na PROD miał błąd w skrypcie testowym (`"$@"` w funkcji zamiast opcji curl). 3 przypadki nie wysłały żądania, 5 poszło poprawnie (log 07:47:24–25, same `k` puste, `0`, `k[]` i wabik, wszystkie 403). Po poprawce pełny przebieg 07:47:31. Klucz nie trafił do adresu w żadnym z nich.
+- **Pierwszy przebieg DEV: HTTP 000.** Przyczyna: certyfikat origin `dev.divezone.pl` na serwerze wygasł (`notAfter=Oct 7 04:41:37 2026 GMT`, Let's Encrypt YE2, curl 60, `verify=10`). Powtórzenie z `-k` przy połączeniu przypiętym `--resolve` do IP własnego serwera (tak samo robi skrypt KNR). **Znalezisko poboczne, poza zakresem, nie naprawiam.** Z zewnątrz DEV stoi za Cloudflare, więc użytkownicy tego nie widzą.
+- Logi z okna testu (wzorzec czytany na serwerze z pliku PHP do `/dev/shm` z `umask 077`, potem `rm`): `access-logs/divezone.pl…-ssl_log` 0 wystąpień w liniach z 12/Dec. Jedno wystąpienie w całym pliku to żądanie `?k=` z KROK 1 (11/Dec 18:55:58, Q3). `divezone.pl…` (http) 0, `dev.divezone.pl-ssl_log` 0, `dev.divezone.pl` 0, `newtmp2/error_log` 0, `dev.divezone.pl/error_log` 0, `public_html/error_log` 0, `logs/php.error.log` 0, `logs/modsec_audit.log` 0 (nieaktywny od 2026-08-10). Wszystkie żądania testowe są w logu, w nazwach parametrów brak wartości.
+- Commit 358775d: `git show HEAD:_ops/newtmp2_root/purge_litespeed.php` ma placeholder w linii `PURGE_KEY` (1), `X-Purge-Key` 5 razy, wartość 0. Wartość w całym commicie 0. Kopia robocza = HEAD po odfiltrowaniu linii klucza. `sha16` wartości w kopii roboczej `c53b4b17a2de6c48`, jak przed zadaniem. Drzewo HEAD: 973 pliki.
+- Wartość klucza: transkrypt 0, `stream.jsonl` 0, `stream_deploy.jsonl` 0, wyniki wszystkich poleceń 0 (każdy wynik z serwera liczony `grep -c -F -f` przed wypisaniem). Raport i commit docs: wynik w odpowiedzi konsolowej.
+
+## KROK 5: deklaracja Sentinela (uruchamia Karol, dwa osobne drzewa)
+Tokeny jak w CHAT-T-204: `prod` = `newtmp2`, `dev` = `dev.divezone.pl`. Bez nowej klasy, `composer dump-autoload` nie był uruchamiany.
+
+PROD:
+```
+# Lista tylko-do-odczytu w /dev/shm (/tmp ma noexec)
+printf '%s\n' \
+  /home/divezone/public_html/newtmp2/purge_litespeed.php \
+  > /dev/shm/decl_prod.txt
+~/security/rebaseline.sh declared prod --files /dev/shm/decl_prod.txt
+# → zapyta [tak/NIE], wpisz: tak
+```
+
+DEV:
+```
+printf '%s\n' \
+  /home/divezone/public_html/dev.divezone.pl/purge_litespeed.php \
+  > /dev/shm/decl_dev.txt
+~/security/rebaseline.sh declared dev --files /dev/shm/decl_dev.txt
+# → zapyta [tak/NIE], wpisz: tak
+```
+
+## KROK 6: dokumentacja i git
+- `CLAUDE.md`, sekcja „CACHE po wdrożeniu do modułu (newtmp2)”: nowa procedura purge (`read`/`printf` + `curl -K -`, nagłówek `X-Purge-Key`) oraz zakaz czytania i `git diff` pliku z kluczem.
+- `_docs/21`: wpis 4.41 na górze.
+- `_docs/44` PUŁAPKI: korekta wpisu o `bashEditDiff`. Zapisywany jest każdy plik w repo, a nie tylko śledzony. Dopisany warunek bezpiecznej edycji pliku z sekretem (pomiar z KROK 2).
+- Git: `git fetch` przed commitami, repo równe origin. `fix(CHAT-T-205)` (358775d) tylko ze skryptem, przez `hash-object` + `update-index --cacheinfo` na kopii indeksu w `/tmp`. Plik z kluczem i `.env` nie przeszły przez `git add`. Osobny commit `docs(CHAT-T-205)`: ten raport, `CLAUDE.md`, `_docs/21`, `_docs/44`.
+
 ## Czego nie sprawdziłem
-- Czy `X-Purge-Key` dochodzi do PHP przez Cloudflare i LiteSpeed. To rozstrzyga dopiero test w KROK 4.
-- Logów sprzed 2026-10-31 (nie istnieją) oraz logów Cloudflare (brak dostępu).
-- Innych maszyn i przeglądarki, katalogów `cache`, `img`, `upload`, `vendor` w `public_html`, poczty na serwerze, katalogu nieczytelnego na Macu (wyżej).
-- Zachowania na PHP 7.2 w działaniu. Lokalnie testowałem na PHP 8.6, a na serwerze tylko składnię (`ea-php72 -l`).
+- Logów sprzed 2026-10-31 (nie istnieją) oraz logów Cloudflare (brak dostępu). Cloudflare widzi nagłówek tak samo jak wcześniej adres (Q3).
+- Innych maszyn i przeglądarki, katalogów `cache`, `img`, `upload`, `vendor` w `public_html`, poczty na serwerze, katalogu nieczytelnego na Macu (KROK 0).
+- Czy `no-store` w odpowiedzi pochodzi ze skryptu, czy z serwera (wyżej).
+- DEV przez publiczną trasę Cloudflare (Access blokuje z zewnątrz). Test tylko z serwera.
 
 ## Artefakty i ślady tego biegu
-- Katalog roboczy `/tmp/t205.NcqTmF` (`700`): kopia klucza z `.env` (`600`), skrypty, wyniki skanów bez wartości. Plik z kluczem usuwam po commicie tego raportu i odtworzę go z `.env` po „deployuj”.
+- `/tmp/t205.NcqTmF` (`700`): kopia klucza z `.env`, kopia lokalnego pliku przed i po zmianie (`600`, do wycofania), skrypty testowe. Pliki z kluczem (`key`, `local_before.php`, `local_after.php`, `idx`) usuwam `rm` po pushu (tak jak Q2 w CHAT-T-204). Wycofanie lokalne zostaje możliwe przez kopię z `~/_deploy_bak/CHAT-T-205_20261212-074645/` (ta sama treść co lokalny plik przed zmianą, sha256 `38cfe5a8c3d95f25`).
 - `_diag_local/t205/probe_purge_litespeed.php`: sonda harnessu, placeholder, nieśledzona.
-- Na serwerze `/dev/shm/t205_*`: 0 po każdym kroku.
-- Wartość klucza w bieżącym transkrypcie i `stream.jsonl` tego biegu: 0, pomiar po KROK 1 i po sondzie. W tym raporcie: pomiar w odpowiedzi konsolowej, przed commitem.
+- Na serwerze `/dev/shm/t205_*`: 0 po każdym kroku. Kopie `~/_deploy_bak/CHAT-T-205_20261212-074645/` zostają.
 
-═══ CHAT-T-205 · INTEGRATION · STOP (KROK 2) ═══
+═══ CHAT-T-205 · INTEGRATION · DEPLOYED ═══

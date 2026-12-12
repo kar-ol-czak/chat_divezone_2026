@@ -73,6 +73,13 @@ Dla modułu w sklepie ten sam wzór z tokenem `prod` i osobnym plikiem `/dev/shm
 - Standalone `/admin` (`chat.divezone.pl/admin`, `admin-conversation.js`, `/api/admin/conversations/:id`) jest **WYGASZANY (ADR-070)** — panel PS to jedyny docelowy front administracyjny. NIE kierować tam nowych funkcji recenzji.
 
 **CACHE po wdrożeniu do modułu (newtmp2):** po rsync ZAWSZE (1) skasować `var/cache/prod` w PrestaShop, (2) wyczyścić LSCache (LiteSpeed). Front trzyma bundle w cache przeglądarki (`?v=md5_8` pomaga, ale przy testach twardy refresh / incognito).
+- **LSCache = `https://divezone.pl/purge_litespeed.php` (ADR-111), klucz WYŁĄCZNIE w nagłówku `X-Purge-Key` (CHAT-T-205, od 2026-12-12).** `k` w adresie w każdej postaci daje 403, bo adres trafia do logu dostępowego. Klucz z `.env` (`PURGE_KEY`), składany wbudowanymi `read` i `printf`, do curl przez stdin, nigdy w argv ani na wyjściu. Uruchamiasz z korzenia repo, parametry purge podajesz w pierwszym argumencie `printf` (`product=ID`, `category=ID`, `tag=…`, `home=1`, `all=1`):
+  ```
+  read -r K < <(/usr/bin/grep '^PURGE_KEY=' .env | cut -d= -f2-)
+  printf 'url = "https://divezone.pl/purge_litespeed.php?%s&cb=%s"\nheader = "X-Purge-Key: %s"\n' "product=123" "$(date +%s)$RANDOM" "$K" \
+    | curl -s -K - -w '\nHTTP=%{http_code}\n'; unset K
+  ```
+  Oczekiwane: `HTTP=200` i `OK: purge N tag(ów).` Pliku `_ops/newtmp2_root/purge_litespeed.php` nie czytasz w całości i nie robisz jego `git diff`: kopia robocza ma prawdziwy klucz, w repo jest placeholder.
 
 **PHP na serwerze:** domyślny CLI po SSH = PHP 8.3. Do `php -l` / PHP 8.4 używać `ea-php84` (stara ścieżka `/usr/local/php84/bin/php` NIE działa).
 
