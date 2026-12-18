@@ -98,7 +98,7 @@ rozmów (ten, którego używa Karol):
 `/home/divezone/.scripts/`, `/home/divezone/_diag/`, `/home/divezone/scripts/embeddings/`
 (ADR-128). Czytają `.env` ścieżką bezwzględną. Bez rsync do `public_html`.
 
-**KTO DEPLOYUJE:** deploy do obu światów robi CC — backup `_deploy_bak/`, rsync
+**KTO DEPLOYUJE:** deploy do obu światów robi CC — backup do `~/_claude_files/chat/backup/CHAT-T-<nr>_<RRRRMMDD>/` (ADR-089 nota 1), rsync
 (port 5739, `--exclude config_pl.xml`, bez `--delete`), md5 local↔prod, `ea-php84 -l`,
 smoke, oraz czyszczenie cache (`var/cache/prod` + LSCache) przy module PS. Karol
 nie deployuje ręcznie — autoryzuje słowem „deployuj" (STOP-gate, ADR-089). Nie

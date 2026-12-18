@@ -2659,6 +2659,9 @@ Checklista weryfikacji po rotacji: (a) sklep otwiera się / panel działa, (b) *
 **Smoke wykonania ADR-089 (CHAT-T-080, 2026-06-07):** rsync 3 plików CHAT-T-079 → md5 match 3/3 → `php -l` clean 3/3 → `/api/health` HTTP 200 / 0.45s / 99B. Backup `_deploy_bak/CHAT-T-080/index.php.bak` + `ChatService.php.bak` na serwerze (DbHealthAlert.php był nowym plikiem, brak backupu = OK). Test alertu w boju (rotacja `.env` na ~2 min) zaplanowany jako KROK 6 CHAT-T-080 — wykonuje Karol z architektem, nie autonomicznie.
 
 
+
+**Nota 1 (2026-12-18, architekt, decyzje Karola 259b i 260c; reguła „Pliki na serwerze sklepu." w `global_CLAUDE.md`, ZASADA 2, commit ed3621b w 0_AI_WORKFLOW).** Miejsce kopii z punktu 1 i 5 tego ADR-u zmienia się z `_deploy_bak/<task-id>/` na `/home/divezone/_claude_files/chat/backup/CHAT-T-<nr>_<RRRRMMDD>/` (dla obu światów, jedno miejsce). Zmierzone 2026-12-18 przed zmianą: kopie czatu leżały w `~/public_html/chat.divezone.pl/_deploy_bak/` (12 pozycji, w tym 2 pliki projektu atrybutów) i w `~/_deploy_bak/` (6 pozycji czatu w katalogu wspólnym z ALARM i CF). `modules/divezone_chat/_deploy_bak/` nie istnieje. Istniejące kopie czatu przenosi CHAT-T-207 (decyzja 259b). Reszta ADR-089 (rsync per plik, md5, `php -l`, smoke, STOP na słowo „deployuj") bez zmian.
+
 ---
 
 ### ADR-090: Wariantowanie ekranu zachęty (nudge) v1/v2 + przełącznik w panelu, A/B test i pomiar CTR (fazowo)

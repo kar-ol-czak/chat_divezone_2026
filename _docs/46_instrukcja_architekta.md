@@ -94,7 +94,7 @@ przez smarthost. To znany objaw, nie nowa awaria.
 - **MCP `postgresql__query` celuje w martwy Aiven** (ENOTFOUND). Nie używaj — `sql.py`.
 - **`pg_dump` wymaga libpq ≥ 18.4** (homebrew 14 odrzuca mismatch z serwerem 18.3).
 - **`mtime` na produkcji NIE mówi, kiedy był deploy** — `rsync -t` przenosi znacznik
-  ze źródła. Chcesz czas deployu: `_deploy_bak/`, dump, commit.
+  ze źródła. Chcesz czas deployu: `~/_claude_files/chat/backup/` (kopie sprzed 2026-12-18 w `_deploy_bak/`), dump, commit.
 - **Baza pisze UTC, serwer chodzi CEST (+2).** `06:55` w bazie = `08:55` na serwerze.
 - **`timeout` nie istnieje w zsh na macOS.**
 - **Desktop Commander:** ścieżka alternuje `/Users/karol/...` ↔ `/Volumes/karol/...`
