@@ -53,6 +53,10 @@ Kontrola dodatkowa `grep -n -iE 'backup|deploy_bak|kopi[ae] ' CLAUDE.md`: poza l
 
 ## Wynik push
 
-(uzupełnione po push)
+- HEAD przed: `f8c30bc`. HEAD po commicie zadania: `f2a3427` (`git show --stat`: `CLAUDE.md` 6 ±, `_docs/21_STATUS_PROJEKTU.md` +1, raport +58, razem 3 pliki). Bramka `git ls-tree -r HEAD --name-only | wc -l`: 975.
+- Przed push: `git fetch -q && git rev-list HEAD..origin/main --count` = `0`.
+- `git push origin main`: `f8c30bc..f2a3427  main -> main`, exit 0.
+- Niezależny pomiar: `git ls-remote origin refs/heads/main` = `f2a34270cdf1785bba8542f447d00ee5b70dff65`, zgodny z lokalnym HEAD.
+- Ta sekcja dopisana i wypchnięta osobnym commitem `docs(CHAT-T-206): raport, wynik push`.
 
 ═══ CHAT-T-206 · BACKEND · DONE ═══
