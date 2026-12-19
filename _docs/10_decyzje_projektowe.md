@@ -4735,3 +4735,23 @@ zawiera (to jego własne zamówienie, weryfikowany adres).
 - Migracja cennika 044 idzie w CHAT-T-200 (Q245b).
 
 **Nota 4 (2026-12-01, architekt, decyzja Karola Q254a).** Sędzia LLM `gpt-5.5` z rubryką `cs_obsluga_klienta_v1` nie przeszedł kalibracji na werdyktach Karola: kappa 0,127 (95% CI −0,09 do 0,34), trafność 56,8%, 74 rozmowy Sonnet 5 (`_reports/CHAT-T-202/03_kalibracja.csv`, commit fff8d17). Przyczyna: sędzia nie zna instrukcji sklepu ani katalogu. Dla testu Haiku 5.5 (CHAT-T-202) wzorcem jest ślepa ocena parami przez Karola (około 30 par: odpowiedź archiwalna kontra Haiku 5.5, losowa kolejność) plus kontrole deterministyczne na całej próbce. Sędzia LLM wraca jako osobne zadanie (monitoring jakości, `_docs/48` pkt 8), z instrukcją sklepu w kontekście i ponowną kalibracją.
+
+---
+
+### ADR-143: Przenosiny `~/_diag` na serwerze sklepu: lokalizacje docelowe i kolejność (najpierw `flock` w guardzie monitora)
+
+**Data:** 2026-12-19 | **Autor:** architekt | **Status:** przyjęte (decyzje Karola 260c z 2026-12-18, 261b i 262a z 2026-12-19)
+**Kontekst:** karta Chat - 172 (od PHUB, Centralizacja Instrukcji), reguła „Pliki na serwerze sklepu." w `global_CLAUDE.md` (ZASADA 2). Powiązane: ADR-141 (strażnik tunelu, procedura wycofania zawiera ścieżkę `~/_diag/railway_tunnel.pid`), ADR-089 (STOP przed produkcją), ADR-089 nota 1 (kopie wdrożeń w `~/_claude_files/chat/backup/`). Pomiary: CHAT-T-208, `_reports/CHAT-T-208_rekonesans-diag.md`, zweryfikowane niezależnie przez SSH 2026-12-18.
+
+**Stan, pomiary 2026-12-18.** `~/_diag` ma 991 pozycji i 558 MB. Zawiera 4 komponenty produkcyjne uruchamiane z crona (`railway_tunnel_guard.sh`, `railway_monitor_guard.sh`, `railway_monitor.php`, `railway_summary_mail.php`), 972 pliki stanu i logów (w tym 174 dobowe logi monitora, 579 MB, bez rotacji) i 15 resztek zadań. Ścieżka `/home/divezone/_diag` jest zaszyta w 4 skryptach i w 3 liniach crona. Strażnik tunelu rozpoznaje swój proces ssh wyłącznie przez plik pid, więc zmiana `PIDFILE` bez przeniesienia PID-u żywego tunelu (1826869) zabiłaby tunel. Guard monitora nie ma `flock`, a monitor PHP działa dziś w 4 egzemplarzach (start 12:08:11 i 12:08:12), co dało 3 digesty 2026-12-18 o 06:00 UTC. Drzewo `~/public_html/chat.divezone.pl/` leży w docroocie domeny głównej `divezone.smarthost.pl` (`documentroot /home/divezone/public_html`), a `~/public_html/.htaccess` ustawia handler PHP dla `.php`, więc `scripts/` jest osiągalny z sieci (`composer.json` 200 przez tę domenę). To osobny problem Security (karta Security - 176).
+
+**Decyzje.**
+- Skrypty produkcyjne (2 `.sh`, 2 `.php`): `~/scripts/chat/` (poza `public_html`, precedens `~/scripts/embeddings/`). Odstępstwo od 260c, która wskazywała `~/public_html/chat.divezone.pl/scripts/`. Powód: ten katalog jest dziś osiągalny z sieci, a `railway_monitor.php` nie ma strażnika SAPI (decyzja 261b).
+- Logi i pliki stanu: `~/logs/divechat_railway/` (podkatalog, żeby 970 plików nie mieszało się z archiwami logów cPanela w `~/logs/`). Wykonanie decyzji 260c.
+- Resztki zadań czatu: `~/_claude_files/chat/kwarantanna/CHAT-T-<nr>_<RRRRMMDD>/` przez `mv`. Pliki cudzych projektów (`keyhits_20261119.txt`, `dbq_h52.php`, `dump_rollback_h52.php`) czat nie rusza do decyzji właścicieli (karty Security - 176 i Sklep - 177).
+- Kolejność (decyzja 262a): najpierw osobne zadanie CHAT-T-209, które dodaje `flock` do guarda monitora i zostawia jeden proces monitora, bez zmiany ścieżek. Dopiero potem zadanie przenosin (planowane CHAT-T-210).
+- Zasady wykonania przenosin: `mv` i `cp` na tym samym systemie plików (ten sam i-węzeł, deskryptory ssh i monitora idą za plikiem), pliki pid i stanu strażnika tunelu kopiowane PRZED przełączeniem crona, crontab podmieniany z zapisanego pliku (nie `crontab -e`), każda zmiana crona i `kill` za STOP-gate (ADR-089), każdy krok z drogą odwrotu i testem, który wersja bez zmiany musi oblać.
+
+**Odrzucone.** (a) `scripts/` w drzewie `chat.divezone.pl` z plikiem `.htaccess` blokującym: ochrona zależy od pliku, który można usunąć, i wymaga deklaracji nowych plików PHP w Sentinelu. (b) Łączenie `flock` i przenosin w jednym zadaniu: dwa niezależne ryzyka w jednej zmianie guarda, trudniejsze wycofanie.
+
+**Konsekwencje.** Po przenosinach do aktualizacji: akapity „Strażnik", alert (CHAT-T-196) i „Wycofanie (ADR-141)" w `CLAUDE.md` (w tym `kill $(cat ~/_diag/railway_tunnel.pid)`), `_docs/44` (13 trafień `_diag`), `_docs/46`, nagłówki skryptów z wzorem linii crona. ADR-141 dostanie notę o nowej ścieżce pid dopiero w zadaniu przenosin. Rotacja dobowych logów monitora (579 MB, bez rotacji) to osobna sprawa, poza zakresem tej decyzji.
