@@ -5,6 +5,9 @@
 #   2) CICHY ZGON: proces ZYJE, ale ZAMARL na wiszacym polaczeniu i nie loguje (incydent 29-06,
 #      monitor 2340898 wisial 46 min w ps, log stal). Wykrywane po SWIEZOSCI logu (mtime > 60s).
 # Idempotentny: proces zyje I log swiezy (<60s) -> nic nie rob.
+# CHAT-T-209: caly guard dziala pod flock (railway_monitor_guard.lock w $DIAG). Drugi guard,
+#   ktory zastanie blokade zajeta, konczy sie exit 0 bez wpisu. Blad samej blokady = wpis
+#   "BLAD blokady" w guard.log i exit 1. Monitor startuje z 9>&- (nie dziedziczy blokady).
 # Cron co 1 min:
 #   * * * * * /home/divezone/_diag/railway_monitor_guard.sh >> /home/divezone/_diag/guard.log 2>&1
 set -u
@@ -22,6 +25,35 @@ SCRIPT="$DIAG/railway_monitor.php"
 PIDFILE="$DIAG/railway_monitor.pid"
 OUT="$DIAG/monitor_nohup.out"
 STALE_S=60   # log starszy niz to = ZAMARCIE (interwal 5s -> 60s = 12 brakujacych cykli, pewny sygnal)
+
+# --- CHAT-T-209: blokada, jeden guard naraz ---
+# Powod: 2026-12-18 12:08:11-12 cztery guardy dzialajace rownolegle (w oknie thrashingu pamieci
+# serwera, sar 11:53-12:10) wskrzesily 4 monitory, pidfile znal jeden. Zdrowa sciezka konczy
+# sie exit 0, wiec nadmiar nigdy sam sie nie redukowal (3 digesty, logi doby 10-12 MB).
+# GLOSNO: nieudane otwarcie deskryptora albo blad flocka = wpis "BLAD blokady" i exit 1.
+# Nie wolno powtorzyc cichego exit 0 z railway_tunnel_guard.sh (nieudane exec 9> nie przerywa
+# basha, flock na zamknietym fd zwraca 65, CHAT-T-208 sekcja 3.2).
+# Zajety lock rozpoznajemy po kodzie -E (LOCK_BUSY_RC), kazdy inny niezerowy kod to blad.
+LOCKFILE="$DIAG/railway_monitor_guard.lock"
+FLOCK=/usr/bin/flock
+LOCK_BUSY_RC=10   # flock -E: kod "zajete", poza zakresem kodow bledow flocka (sysexits 64-78)
+if [ ! -x "$FLOCK" ]; then
+    echo "[guard] $(date '+%Y-%m-%d %H:%M:%S') BLAD blokady: brak $FLOCK -> exit 1"
+    exit 1
+fi
+if ! exec 9>"$LOCKFILE"; then
+    echo "[guard] $(date '+%Y-%m-%d %H:%M:%S') BLAD blokady: nie mozna otworzyc $LOCKFILE -> exit 1"
+    exit 1
+fi
+"$FLOCK" -n -E "$LOCK_BUSY_RC" 9
+lock_rc=$?
+if [ "$lock_rc" -eq "$LOCK_BUSY_RC" ]; then
+    exit 0   # inny guard trzyma blokade: on zrobi robote, ten milczy
+fi
+if [ "$lock_rc" -ne 0 ]; then
+    echo "[guard] $(date '+%Y-%m-%d %H:%M:%S') BLAD blokady: flock rc=$lock_rc na $LOCKFILE -> exit 1"
+    exit 1
+fi
 
 now=$(date +%s)
 
@@ -67,6 +99,9 @@ rm -f "$PIDFILE"
 PHP_SAPI_SEEN=$("$PHP" -r 'echo PHP_SAPI;' 2>/dev/null || echo "nieznany")
 
 # wskrzeszenie. nohup w kontekscie cron daje $!=pid php (nohup exec'uje komende), pidfile spojny.
-nohup "$PHP" "$SCRIPT" >> "$OUT" 2>&1 &
+# CHAT-T-209: 9>&- zamyka deskryptor blokady w monitorze. Bez tego monitor dziedziczy fd 9
+# i trzyma lock przez cale zycie: kazdy nastepny guard widzi "zajete" i konczy exit 0,
+# wiec zamarly monitor nigdy nie zostalby wykryty (a to jest caly cel guarda).
+nohup "$PHP" "$SCRIPT" >> "$OUT" 2>&1 9>&- &
 echo $! > "$PIDFILE"
 echo "[guard] $(date '+%Y-%m-%d %H:%M:%S') $reason pid=$(cat "$PIDFILE") sapi=$PHP_SAPI_SEEN php=$PHP"
