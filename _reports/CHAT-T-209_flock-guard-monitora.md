@@ -10,7 +10,7 @@ Etykiety: POTWIERDZONE (zmierzone poleceniem), WYWNIOSKOWANE (wniosek z pomiaró
 ## 1. HEAD i drzewo (KROK 0)
 
 - HEAD przed: `aaeb756` (`git fetch -q`, `git rev-list HEAD..origin/main --count` = 0, merge niepotrzebny). POTWIERDZONE.
-- HEAD po: podany w sekcji 9 (uzupełniany po commicie).
+- HEAD po: `c363d9c` (commit części A), potem commit z tym uzupełnieniem raportu (sekcja 9).
 - `.sesja_CDK` w korzeniu: `PROJEKT=Chat_dla_klientow_2026`, `PREFIKS=CDK`. Repo zgodne ze zleceniem. Prefiks w pliku sesji (`CDK`) różni się od numeracji zadań (`CHAT-T`) i od katalogu na serwerze (`_claude_files/chat/`). Rozbieżność do decyzji architekta, pracowałem według zlecenia.
 - Cudza zmiana trybu: `git diff --summary -- _docs/scripts/railway_monitor_guard.sh` pokazywał `mode change 100755 => 100644`, `git diff --stat` 0 insertions, 0 deletions (treść bez zmian). Wykonane `chmod 755`, po nim `git diff --summary` PUSTE, `git ls-files -s` = `100755`. To jedyna ingerencja w cudzy brud. POTWIERDZONE.
 - Pozostałe cudze zmiany (`_ops/newtmp2_root/purge_litespeed.php`, `standalone/config/routes.php`, pliki `??`) nietknięte.
@@ -173,7 +173,9 @@ Wszystko POTWIERDZONE.
 
 ## 9. Commit
 
-Uzupełnione po commicie, patrz sekcja „Wynik commita” na końcu.
+- `c363d9c` `CHAT-T-209 backend: flock w guardzie monitora, 9>&- dla monitora, glosna awaria blokady (ADR-143)`. Ścieżki dodane per plik: guard, `_docs/21`, ten raport. `git diff --cached --summary` przed commitem: tylko `create mode 100644` raportu, BEZ `mode change`. `git show --stat`: 3 pliki, 221 wstawień, 1 usunięcie. `git ls-tree -r HEAD --name-only | wc -l` = 981. `git ls-files -s` guarda = 100755. POTWIERDZONE.
+- Push: `git fetch -q`, `git rev-list HEAD..origin/main --count` = 0, `git push origin main`: `aaeb756..c363d9c`, `origin/main` = `c363d9c`. POTWIERDZONE.
+- To uzupełnienie raportu idzie osobnym commitem `docs(CHAT-T-209)` (bez `--amend`).
 
 ## 10. Plan części B (po „deployuj”)
 
