@@ -274,7 +274,9 @@ Wszystko POTWIERDZONE. Rollback nie był potrzebny.
 
 ## 19. Commit części B
 
-Uzupełniany po commicie.
+- `36f94ed` `docs(CHAT-T-209): DEPLOYED guard monitora pod flock, ...`: `CLAUDE.md`, `_docs/21`, `_docs/44`, ten raport, dodane per ścieżka. `git diff --cached --summary` pusty (bez zmiany trybu), `git show --stat` 4 pliki, 119 wstawień, 5 usunięć, `git ls-tree -r HEAD --name-only | wc -l` = 981. POTWIERDZONE.
+- Push: `git rev-list HEAD..origin/main --count` = 0, `git push origin main`: `4396d0c..36f94ed`. POTWIERDZONE.
+- Ten wpis idzie osobnym commitem (bez `--amend`).
 
 ## 20. Sprawdzenie końcowe
 
