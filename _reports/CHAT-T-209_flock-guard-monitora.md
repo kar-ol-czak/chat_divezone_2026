@@ -1,7 +1,7 @@
-═══ CHAT-T-209 · BACKEND · STOP (część A gotowa, czekam na „deployuj”) ═══
+═══ CHAT-T-209 · BACKEND · DEPLOYED ═══
 raport: _reports/CHAT-T-209_flock-guard-monitora.md
 
-# CHAT-T-209 flock w guardzie monitora, część A (KROK 0-4)
+# CHAT-T-209 flock w guardzie monitora, część A (KROK 0-4) i część B (KROK 5-9)
 
 Karta Chat - 172 część 2, ADR-143 (decyzje Karola 260c, 261b, 262a). W tym biegu wykonana wyłącznie część A. Na serwerze zapisy tylko w `~/_claude_files/chat/CHAT-T-209/` (z jednym wyjątkiem opisanym w sekcji 8, plik przeniesiony tam po minucie). Produkcyjny guard, cron, tunel, monitory, `.env` nietknięte (pomiar w sekcji 6).
 
@@ -181,6 +181,114 @@ Wszystko POTWIERDZONE.
 
 Warunki wejścia z KROKU 5 mierzone od nowa (okno czasu poza 06:55-07:10 i 19:25-19:45 CET, brak zrzutów i `mtr` w toku, `smarthost_pending.json` = `[]` i `0 0 0` w stanie alertu, tunel 1826869, monitory 462012, 462303, 462329, 462344 i pidfile 462344 zgodne z sekcją 6), kopia `crontab -l`, obecnego guarda, pidfile i `ps` do `~/_claude_files/chat/backup/CHAT-T-209_<RRRRMMDD>/` z md5, wysyłka jednego pliku pod nazwą tymczasową `railway_monitor_guard.sh.new_t209` w `~/_diag/`, `chmod 755`, `bash -n`, md5 = repo (`245936831caccf321d7f60100fa50a2c`), podmiana `mv -f`, weryfikacja przez 2-3 minuty (lock powstaje i jego mtime rośnie, zero nowych linii w `guard.log`, md5 crontaba bez zmian), następnie `kill -TERM` po PID-ach trzech nadmiarowych monitorów (462012, 462303, 462329, jeśli pomiar się nie zmieni), po 3 s `kill -0` i `kill -KILL` tylko dla żywych, pomiar tempa logu przed i po (oczekiwane z ok. 44 do ok. 11 linii na minutę), `api/health`, stan alertu, tunel, potem dokumenty z KROKU 9 i raport końcowy.
 
-STOP przed wdrożeniem guarda, czekam na deployuj.
+Część A zakończyła się STOP przed wdrożeniem guarda. Karol autoryzował wdrożenie słowem „deployuj” 2026-12-19 ok. 08:58 CET, razem z korektami architekta do KROKU 9 (uwagi 1 i 2 z sekcji 7).
 
-═══ CHAT-T-209 · BACKEND · STOP (część A gotowa, czekam na „deployuj”) ═══
+# CZĘŚĆ B (KROK 5-9)
+
+Okno pracy na serwerze: 2026-12-19 08:58:19-09:04:32 CET (zegar serwera).
+
+## 11. Warunki wejścia (KROK 5), pomiar 08:58:19 CET
+
+| Warunek | Zmierzone | Wynik |
+|---|---|---|
+| Okno czasu poza 06:55-07:10 i 19:25-19:45 CET | 08:58:19 CET | spełniony |
+| Brak `flock -x -w 600`, `mtr --report`, `ping -c 15` w `ps` | lista pusta | spełniony |
+| `smarthost_pending.json` = `[]` | `[]` | spełniony |
+| `railway_tunnel_alert.state` zaczyna się `0 0 0` | `0 0 0 2026-12-19 0` | spełniony |
+| Tunel `127.0.0.1:14368`, PID z części A, jeden ssh | `ssh,pid=1826869`, 1 proces ssh tunelu | spełniony |
+| Monitory i pidfile zgodne z częścią A | 462012, 462303, 462329, 462344, pidfile 462344 | spełniony |
+
+Wszystko POTWIERDZONE. Crontab md5 `418b6ec5c69fabd3ea3f6e65dcae3b64`.
+
+Kopia `~/_claude_files/chat/backup/CHAT-T-209_20261219/`:
+
+| Plik | md5 kopii | md5 źródła |
+|---|---|---|
+| `crontab.txt` | `418b6ec5c69fabd3ea3f6e65dcae3b64` | `crontab -l` `418b6ec5c69fabd3ea3f6e65dcae3b64` |
+| `railway_monitor_guard.sh` (tryb 755) | `412a8c51fe881c024cb0b87274f08689` | `~/_diag/railway_monitor_guard.sh` `412a8c51fe881c024cb0b87274f08689` |
+| `railway_monitor.pid` | `80d76a7626829570d162c8de3cd45b4d` | `~/_diag/railway_monitor.pid` `80d76a7626829570d162c8de3cd45b4d` |
+| `ps_monitory.txt` (4 linie) | `ebd072ebfeeed8cfea3f17b1aeb356f2` | zrzut, bez źródła do porównania |
+| `md5.txt` | | |
+
+POTWIERDZONE. `crontab.txt` zawiera tokeny z adresów cronów, leży wyłącznie na serwerze, nie wypisywany.
+
+## 12. Wdrożenie (KROK 6)
+
+- Składnia lokalnego `rsync` sprawdzona `rsync --help` (macOS `openrsync`, protokół 29). Wysyłka bez `-a`/`-p`: `rsync -e 'ssh -p 5739' --itemize-changes <plik> divezone@...:/home/divezone/_diag/railway_monitor_guard.sh.new_t209`, wynik `<f+++++++`, rc=0. Przed wysyłką lokalnie: `git ls-files -s` = 100755, `stat` = 755, md5 lokalny = md5 z HEAD = `245936831caccf321d7f60100fa50a2c`. POTWIERDZONE.
+- Na serwerze: `chmod 755`, `bash -n` OK, md5 `245936831caccf321d7f60100fa50a2c` = repo, `stat -c %a` = 755. POTWIERDZONE.
+- Podmiana 08:58:43 CET: `mv -f railway_monitor_guard.sh.new_t209 railway_monitor_guard.sh`. Po podmianie md5 `245936831caccf321d7f60100fa50a2c`, tryb 755, plik tymczasowy nie istnieje. `guard.log` przed: 690 linii. Linia crona nietknięta. POTWIERDZONE.
+
+## 13. Weryfikacja guarda (KROK 7)
+
+| Pomiar | Zmierzone | Wynik |
+|---|---|---|
+| Lock powstał | `railway_monitor_guard.lock` mtime 08:59:01.15, rozmiar 0 (pierwsze uruchomienie crona po podmianie) | PASS |
+| mtime rośnie w odstępie 60 s | 08:59:01.15 → 09:00:01.78 (przyrost 60 s), dalej 09:04:01 | PASS |
+| `guard.log` zero nowych linii | 690 → 690 (do 09:04:28) | PASS |
+| zero `BLAD blokady` | 0 | PASS |
+| `crontab -l \| md5sum` | `418b6ec5c69fabd3ea3f6e65dcae3b64` (bez zmian) | PASS |
+
+Wszystko POTWIERDZONE. Rollback nie był potrzebny.
+
+## 14. Jeden proces monitora (KROK 8)
+
+- Pomiar od nowa 09:00:11 (`ps -eo pid,lstart,args | grep '[r]ailway_monitor\.php'`): 462012, 462303, 462329, 462344, pidfile 462344. Zostaje 462344. POTWIERDZONE.
+- Tempo przed: log `railway_monitor_20261219.log` 20 554 linie o 09:00:11, 20 596 o 09:01:11, czyli 42 linie na 60 s. POTWIERDZONE.
+- Przed zabiciem w tym samym poleceniu: pidfile nadal 462344, każdy z trzech PID-ów ma w `args` ścieżkę `_diag/railway_monitor.php` (bramka, przy niezgodności STOP).
+- 09:01:17 `kill -TERM 462012 462303 462329`, rc=0. Po 3 s `kill -0`: wszystkie trzy zakończone po TERM, `kill -KILL` niepotrzebny. `pkill` nie użyty. POTWIERDZONE.
+- **Zabite PID-y: 462012, 462303, 462329** (SIGTERM).
+- Po: 1 proces 462344 (start `Fri Dec 18 12:08:12 2026`) = pidfile. POTWIERDZONE.
+- Tempo po: 20 601 (09:01:26), 20 612 (09:02:26), 20 623 (09:03:26), czyli 11 i 11 linii na 60 s. Przed 42. POTWIERDZONE.
+- Log doby świeży: wiek 0 s o 09:04:28, ostatnia linia `#13357 ... 09:04:27 WAW ... railway_tcp OK`. POTWIERDZONE.
+- `guard.log` bez nowych wpisów od 09:01:26 do 09:04:28 (ok. 3 min, 690 linii), zero `BLAD blokady`. POTWIERDZONE.
+- Tunel: `127.0.0.1:14368`, `ssh,pid=1826869`, start `Thu Dec 17 00:30:41 2026` (ten sam). POTWIERDZONE.
+- `railway_tunnel_alert.state`: `0 0 0 2026-12-19 0` (bez zmian). POTWIERDZONE.
+- `crontab -l | md5sum`: `418b6ec5c69fabd3ea3f6e65dcae3b64` (bez zmian). POTWIERDZONE.
+- `GET https://chat.divezone.pl/api/health`: HTTP 200, 0,49 s. POTWIERDZONE.
+- Na digest NIE czekałem (zgodnie z pkt 5). Stan odniesienia w `~/error_log` (tylko liczniki): `digest mail status=sent` w dobie `18-Dec-2026` = 3, w dobie `19-Dec-2026` = 2 (oba jeszcze przy 4 monitorach), `skip:flag-exists` 19-Dec = 2. Architekt po 06:00 UTC 2026-12-20 oczekuje dokładnie jednej linii `sent`. POTWIERDZONE (liczniki).
+
+## 15. Dokumenty (KROK 9, z korektami architekta)
+
+- `CLAUDE.md`: nowy akapit „Guard monitora (CHAT-T-209)” w sekcji „TUNEL DO RAILWAY”, zaraz po „Alert strażnika (CHAT-T-196)”: `flock` na `railway_monitor_guard.lock`, kod zajęte 10, głośny `BLAD blokady` i `exit 1`, reguła `9>&-` przy starcie monitora, dowód działania przez mtime locka, liczenie monitorów przez `ps`, testy w `~/_claude_files/chat/CHAT-T-209/`.
+- `_docs/44` sekcja PUŁAPKI: (1) poprawiony wpis o `rsync -a` i trybie 644 (w HEAD 755, 644 było cudzą zmianą trybu w drzewie 2026-12-18, ryzyko dla każdego drzewa z 644, przed wysyłką `git ls-files -s` i `stat`), (2) nowy wpis: proces startowany pod `flock` bez `9>&-` dziedziczy lock i blokuje guarda na całe życie (dowód T3), (3) nowy wpis: nieudane `exec 9>` nie przerywa basha, `flock -n 9` daje 65, w `railway_tunnel_guard.sh` skutkiem jest cichy `exit 0`, ZNALEZISKO do CHAT-T-210 (dowód T4).
+- `_docs/21`: wpis 4.46 na górze.
+- Commit w sekcji 18.
+
+## 16. Rozbieżności względem specyfikacji (część B)
+
+- Brak rozbieżności w krokach 5-8. Warunki wejścia, kopia, wdrożenie, weryfikacja i redukcja monitorów przebiegły według zlecenia.
+- Pkt 5 KROKU 8 zakłada na 2026-12-20 „jedną linię `sent` plus jedną `skip:flag-exists` z crona 07:05”. W dobie 2026-12-19 przy 4 monitorach były 2 linie `skip:flag-exists`, nie wiem, ile z nich pochodzi z crona, a ile z monitorów (NIESPRAWDZONE). Porównując jutro, licz `sent` jako miarę główną.
+
+## 17. Znaleziska poboczne (część B)
+
+- Ostrzeżenie `PHP Startup: session.gc_divisor must be greater than 0` jest w `~/error_log`: 4451 linii łącznie, 11 w dobie 19-Dec-2026 do 09:00 (POTWIERDZONE liczniki). Który proces je pisze (monitor, `railway_summary_mail.php`, inne skrypty PHP z cwd `~`), NIESPRAWDZONE. Szum w pliku, który architekt czyta po digest. Kandydat na osobne zadanie (konfiguracja `ea-php84`, poza czatem).
+- Cichy `exit 0` w `railway_tunnel_guard.sh` (sekcja 8 i `_docs/44`): do CHAT-T-210.
+- Przyczyna epizodów wyczerpania pamięci serwera (sekcja 2): NIEWYJAŚNIONE, nadal otwarte.
+
+## 18. Ścieżki zostawione na serwerze
+
+- `/home/divezone/_diag/railway_monitor_guard.sh` (nowa wersja, komponent produkcyjny).
+- `/home/divezone/_diag/railway_monitor_guard.lock` (pusty plik blokady, nowy, tworzony przez guard).
+- `/home/divezone/_claude_files/chat/backup/CHAT-T-209_20261219/` (kopia: `crontab.txt`, `railway_monitor_guard.sh`, `railway_monitor.pid`, `ps_monitory.txt`, `md5.txt`).
+- `/home/divezone/_claude_files/chat/CHAT-T-209/` (katalog roboczy testów, zawartość w sekcji 4, zostaje do kwarantanny w CHAT-T-210 zgodnie ze zleceniem, więc go nie usuwam).
+
+## 19. Commit części B
+
+Uzupełniany po commicie.
+
+## 20. Sprawdzenie końcowe
+
+| Kryterium | Stan |
+|---|---|
+| Mutanty oblały T1, T3, T4 | tak |
+| Nowa wersja przeszła T1-T5 | tak |
+| `git ls-files -s` guarda 100755, brak zmiany trybu w commicie | tak (`c363d9c`) |
+| md5 guarda prod = repo | `245936831caccf321d7f60100fa50a2c` = repo |
+| tryb 755 | tak |
+| jeden monitor = pidfile | 462344 |
+| md5 crontaba bez zmian | `418b6ec5c69fabd3ea3f6e65dcae3b64` |
+| tunel i `/api/health` bez zmian | 1826869, HTTP 200 |
+
+Deklaracja Sentinela: nie dotyczy (wdrożony plik `.sh` w `~/_diag`, nie PHP w monitorowanym drzewie).
+
+═══ CHAT-T-209 · BACKEND · DEPLOYED ═══
