@@ -1,7 +1,7 @@
-═══ CHAT-T-210 · BACKEND · STOP-1 ═══
+═══ CHAT-T-210 · BACKEND · STOP-2 ═══
 raport: _reports/CHAT-T-210_przeniesienie-diag.md
 
-# CHAT-T-210 przeniesienie ~/_diag, część A (KROK 0-4)
+# CHAT-T-210 przeniesienie ~/_diag, część A (KROK 0-4) i część B (KROK 5-7)
 
 Karta Chat - 172 część 3, ADR-143 (decyzje Karola 260c, 261b, 262a). W tym biegu wykonana wyłącznie część A. Na serwerze zapisy tylko w `~/_claude_files/chat/CHAT-T-210/`. Produkcyjne skrypty, cron, tunel, monitor, `~/_diag`, `.env` nietknięte (sekcja 7).
 
@@ -273,4 +273,104 @@ Po pierwszym „deployuj” (część B, nieaktywna): pomiar warunków wejścia 
 - Push: `git rev-list HEAD..origin/main --count` = 0, `git push` OK, `origin/main` = `16dd19c`. POTWIERDZONE.
 - Ten wpis z hashem idzie osobnym commitem `docs(CHAT-T-210): ...`.
 
-═══ CHAT-T-210 · BACKEND · STOP-1 ═══
+
+# CZĘŚĆ B (KROK 5-7), „deployuj” Karola 2026-12-21 09:12
+
+Przygotowanie nieaktywne. Crontab, procesy i pliki w `~/_diag` nietknięte (sekcja 17). Repo na starcie części B: HEAD = `origin/main` = `a94dd4fb757e592599463a9764e6e1651e80e871`, 0 zaległych, cztery skrypty bez zmian względem commitu części A (md5 jak w sekcji 5). POTWIERDZONE.
+
+## 13. Warunki wejścia (KROK 5), pomiar 09:12:43 CET
+
+| Warunek | Zmierzone | Wynik |
+|---|---|---|
+| 1. zegar poza 06:55-07:10 i 19:25-19:45 | 09:12:43 CET | spełniony |
+| 2. brak `flock -x -w 600`, `mtr --report`, `ping -c 15` | `ps` pusty | spełniony |
+| 2. `smarthost_pending.json` = `[]` | `[]` | spełniony |
+| 2. `railway_tunnel_alert.state` zaczyna się `0 0 0` | `0 0 0 2026-12-21 0` | spełniony |
+| 3. jeden monitor, PID = pidfile | 1 proces, 462344, start 2026-12-18 12:08:11, pidfile 462344 (osobne wywołanie `ssh`, bez self-match) | spełniony |
+| 3. tunel | `127.0.0.1:14368`, jeden ssh PID 1826869 = `railway_tunnel.pid` | spełniony |
+| 4. nowe katalogi nie istnieją | oba `No such file or directory` | spełniony |
+| 4. wolne miejsce co najmniej 1,5 GB | 169 250 848 kB (ok. 161 GB) | spełniony |
+| 5. md5 crontaba, 3 linie `_diag` | `418b6ec5c69fabd3ea3f6e65dcae3b64`, linie 79, 82, 144 (bez przesunięć) | zapisane |
+
+Wszystkie POTWIERDZONE.
+
+Kopia: `~/_claude_files/chat/backup/CHAT-T-210_20261221/` (nie istniała, `mkdir -p`). Zawiera `crontab_przed.txt` (tylko na serwerze, nie wypisywany, po utworzeniu tryb zawężony z 664 do 600, bo zawiera tokeny z crona), 4 skrypty z `~/_diag`, `railway_monitor.pid`, `railway_tunnel.pid`, `railway_tunnel.state`, `railway_tunnel_alert.state` (`cp -p`), `ps_monitor_tunel.txt` (`ps -o pid,lstart,etime,args -p 462344,1826869` i linia `ss`), `md5.txt`. md5 kopii = md5 źródeł dla wszystkich 9 pozycji (crontab `418b6ec5…`, skrypty jak w sekcji 1, `railway_monitor.pid` `80d76a76…`, `railway_tunnel.pid` `60ded91c…`, `railway_tunnel.state` `8f727912…`, `railway_tunnel_alert.state` `9b6fab65…`). POTWIERDZONE. Znacznik do KROKU 6 pkt 6: `~/_claude_files/chat/CHAT-T-210/marker_krok5`, 09:12:56.
+
+## 14. Katalogi i skrypty (KROK 6 pkt 1-3)
+
+- `mkdir -m 750 ~/scripts/chat ~/logs/divechat_railway`: oba `750 divezone:divezone`. Próba zapisu `touch .t210_probe` w obu OK. Pliki próbne przeniesione `mv` do katalogu roboczego (`probe_scripts_chat`, `probe_logs_divechat_railway`) zamiast `rm` (reguła globalna NIGDY `rm`). Oba katalogi po próbie puste. POTWIERDZONE.
+- Wysyłka. Pierwsza próba `rsync -e 'ssh -p 5739' -t --perms --chmod=755 ...` padła od razu: `rsync: --chmod=755: invalid argument`. Lokalny `rsync` to openrsync (protokół 29), którego `man` podaje literał `755` jako poprawny, a binarka go odrzuca. Nic nie zostało przesłane (katalog pusty, POTWIERDZONE). Druga próba: `rsync -e 'ssh -p 5739' -t --perms <plik> divezone@...:/home/divezone/scripts/chat/<plik>`, plik po pliku, bez `-a`, bez `--delete`. `--perms` przenosi tryb źródła, a ten sprawdziłem przed wysyłką (`stat`: `.sh` 755, `.php` 644).
+- Na serwerze: `stat -c %a` `railway_tunnel_guard.sh` 755, `railway_monitor_guard.sh` 755, `railway_monitor.php` 644, `railway_summary_mail.php` 644. md5 = repo (`1b6d3e9d…`, `a2cea163…`, `81ea0b2d…`, `545a0ff9…`). `bash -n` OK obu, `/usr/local/bin/ea-php84 -l` `No syntax errors` obu. POTWIERDZONE.
+- `ea-php84 -l` uruchomiony z `cd ~/scripts/chat` zostawił tam `error_log` (234 B, 2 linie `PHP Startup: session.gc_divisor must be greater than 0`, 09:13:30). Mój artefakt, przeniesiony `mv` do `~/_claude_files/chat/CHAT-T-210/error_log_scripts_chat_krok6`. W `~/scripts/chat` zostały wyłącznie 4 skrypty. POTWIERDZONE.
+- `cp -p` z `~/_diag` do `~/logs/divechat_railway/`: `railway_tunnel.pid`, `railway_tunnel.state`, `railway_tunnel_alert.state` (pliki docelowe wcześniej nie istniały). md5 kopii = md5 źródeł dla 3 z 3. Nowy plik pid zawiera 1826869, `kill -0` OK, `/proc/1826869/cmdline` zawiera `-i /home/divezone/.ssh/id_ed25519_railway_tunnel ` (`grep -q`, klucz niewypisywany), `ss` pokazuje ten PID na nasłuchu. POTWIERDZONE.
+
+## 15. Dry-run maila i test wczytania przez monitor (KROK 6 pkt 4 i dodatek architekta)
+
+Dry-run z nowego miejsca bez argumentu katalogu, binarką z linii crona 79, w środowisku crona:
+
+```
+env -i PATH=/usr/bin:/bin HOME=/home/divezone /opt/cpanel/ea-php84/root/usr/bin/php /home/divezone/scripts/chat/railway_summary_mail.php --dry-run 20261220
+[DRY-RUN] doba 2026-12-20 | katalog /home/divezone/logs/divechat_railway | status=noop:no-log
+rc=1
+```
+
+Katalog = `~/logs/divechat_railway`, `noop:no-log` (katalog stanu nie ma jeszcze logu doby). Bez wysyłki, bez flagi. POTWIERDZONE.
+
+Dodatek (decyzja architekta po sekcji 9 pkt 8). Moja propozycja z części A (`ea-php84 -r 'require ...railway_summary_mail.php'`) sprawdzałaby tylko plik maila, a nie to, skąd wczytuje go monitor, więc jej nie użyłem. Metoda:
+- Harness `require_harness.php` (w katalogu roboczym, md5 `e94aaaf84b34b9d4242021b687702455`) czyta bajty WGRANEGO `~/scripts/chat/railway_monitor.php` od początku do linii `require $SCRIPTS_DIR . '/railway_summary_mail.php';` włącznie (linie 1-83) i tylko ten wycinek wykonuje (`eval`, po zdjęciu `<?php` i `declare(strict_types=1)`).
+- Przed wykonaniem bramka: w tokenach KODU wycinka (`token_get_all` bez komentarzy i docblocków) nie może być `Config::load`, `PDO`, `pgProbe`, `cleanupProbe`, `wlog(`, `file_put_contents`, `shell_exec`, `mail(`, `fopen`, `while (true)`, `exec(`, `stream_socket_client`. W wycinku są tylko `ini_get`/`set_time_limit`, przypisania `$BASE`, `$SCRIPTS_DIR`, `$STATE_DIR`, `$DIAG`, `require` autoloadera vendora (6 plików `autoload_files.php`: polyfille i definicje funkcji) i `require` maila. `Config::load`, czyli odczyt `.env`, stoi dopiero w linii po wycinku. Blok CLI maila nie odpala, bo `$argv[0]` to harness, a nie plik maila.
+- Pierwszy przebieg harnessa: bramka sprawdzała surowy tekst i zatrzymała się (`STOP: wycinek zawiera 'pgProbe', nie wykonuje`, rc=4) na docblocku monitora, który opisuje `pgProbe` słownie. Nic się nie wykonało. Poprawka: bramka na tokenach kodu. Wycinek bez zmian.
+- Kryterium PASS: lista `get_included_files()` zawiera dokładnie jeden plik maila i jest to `/home/divezone/scripts/chat/railway_summary_mail.php`, `railway_summary_send` jest zdefiniowana, `$DIAG` = `/home/divezone/logs/divechat_railway`.
+
+| Test | Plik | Oczekiwane | Zmierzone | Wynik |
+|---|---|---|---|---|
+| R1 | wgrany `~/scripts/chat/railway_monitor.php` | mail z `~/scripts/chat`, funkcja zdefiniowana | `wczytany plik maila: /home/divezone/scripts/chat/railway_summary_mail.php`, `railway_summary_send: zdefiniowana`, `RAILWAY_SUMMARY_STATE_DIR=/home/divezone/logs/divechat_railway`, `DIAG (katalog stanu)=/home/divezone/logs/divechat_railway`, `### WYNIK: PASS`, rc=0 | PASS |
+| R1 | mutant: kopia monitora w `CHAT-T-210/S2/`, jedna podmiana `$SCRIPTS_DIR` na `S2` (katalog bez maila) | błąd wczytania | rc=255, `error_log`: `PHP Fatal error: Uncaught Error: Failed opening required '/home/divezone/_claude_files/chat/CHAT-T-210/S2/railway_summary_mail.php'` | mutant OBLAŁ (oczekiwane) |
+
+Po obu przebiegach `find ~/logs/divechat_railway ~/scripts/chat ~/_diag -newer marker_require`: pusto. Zero zapisu do stanu produkcyjnego i nowego. Harness uruchamiany `env -i PATH=/usr/bin:/bin`, `/usr/local/bin/ea-php84` (CLI), cwd = katalog roboczy. POTWIERDZONE.
+
+## 16. Test alertu z nowego miejsca (KROK 6 pkt 5)
+
+Wzór z CLAUDE.md (akapit alertu CHAT-T-196) i CHAT-T-208 sekcja 3.5. Osobny stan `~/logs/divechat_railway/test_alert_T210.state` (wcześniej nie istniał), wyjście do `~/_claude_files/chat/CHAT-T-210/krok6_alert_test.log`, żeby nowy `railway_tunnel_guard.log` został pusty do aktywacji. Środowisko `env -i PATH=/usr/bin:/bin HOME=/home/divezone`, prawdziwy `sendmail` i adres z `.env`.
+
+```
+[tunnel-guard] 2026-12-21 09:15:10 alert: ALARM wyslany do adresu z .env, sendmail rc=0, mail 1/6 dnia 2026-12-21: tunel Railway NIE DZIALA od 0 min [TEST-CHAT-T-210]
+[tunnel-guard] 2026-12-21 09:15:14 alert: POWROT wyslany do adresu z .env, sendmail rc=0, mail 2/6 dnia 2026-12-21: tunel Railway WROCIL po 1 min [TEST-CHAT-T-210]
+```
+
+- Tematy: `[DiveChat] tunel Railway NIE DZIALA od 0 min (divezonededyk.smarthost.pl) [TEST-CHAT-T-210]` i `[DiveChat] tunel Railway WROCIL po 1 min (divezonededyk.smarthost.pl) [TEST-CHAT-T-210]`. Stan testowy po ALARM `... 1 2026-12-21 1`, po POWRÓT `0 0 0 2026-12-21 2`. `sendmail rc=0` dla obu. POTWIERDZONE.
+- **Odstępstwo od autoryzacji:** zlecenie mówiło o tagu `[TEST CHAT-T-210]` ze spacją, a ja użyłem `[TEST-CHAT-T-210]` z łącznikiem. Powód: przekazanie przez niecytowaną zmienną powłoki, w której spacja rozbiłaby argument. Tag nadal jednoznacznie oznacza test, ale to nie jest dosłowna forma ze zlecenia.
+- Doręczenie do skrzynki NIESPRAWDZONE: `/var/log/exim_mainlog` (`mailnull:mail`, 640) i `/var/log/maillog` (root, 600) są nieczytelne dla konta `divezone`. Potwierdzenie odbioru dwóch maili należy do Karola.
+- Treść maili: linie „Ostatnia linia .../railway_tunnel_ssh.out” i „Ostatnie 10 wpisow .../railway_tunnel_guard.log” wskazują pliki w `~/logs/divechat_railway`, których jeszcze nie ma, więc są puste. Po KROKU 8 będą wypełnione. WYWNIOSKOWANE z kodu `alert_context()` i z T4 w części A.
+- `md5 ~/_diag/railway_tunnel_alert.state` przed i po: `9b6fab65733bf988ffcdc052ec5e8e08` (bez zmian). Kopia w nowym katalogu też `9b6fab65…`. POTWIERDZONE.
+- Deskryptory tunelu 1826869: fd 0-4 (`/dev/null`, `/dev/null`, `2 -> /home/divezone/_diag/railway_tunnel_ssh.out`, `socket:[350543006]`, `socket:[350541198]`) identyczne przed testem, po teście i w 4 próbkach co 5 s (09:15:23-09:15:38). `fd 5 -> socket` pojawia się i znika z innym i-węzłem przy każdym wystąpieniu (418710498, 418938807, 418950950). WYWNIOSKOWANE: przejściowe kanały klientów tunelu, niezależne od testu (strażnik w trybie testu kończy się przed sondą).
+- Test utworzył w `~/logs/divechat_railway/` plik `railway_tunnel_guard.lock` (pusty, blok `exec 9>` stoi przed trybem testu) i `test_alert_T210.state`. Oba zostają: lock przejmie aktywny strażnik w KROKU 8, plik testowy nie jest czytany przez produkcję.
+
+## 17. `~/_diag` i cron po KROKU 6 (KROK 6 pkt 6), pomiar 09:15:51 CET
+
+`find ~/_diag -newer marker_krok5 -type f` (znacznik 09:12:56):
+- `railway_tunnel_guard.lock` 09:15:01, pisarz: produkcyjny strażnik tunelu z crona (`exec 9>` co minutę),
+- `railway_monitor_guard.lock` 09:15:01, pisarz: produkcyjny guard monitora z crona (`exec 9>` co minutę),
+- `railway_monitor_20261221.log` 09:15:51, pisarz: produkcyjny monitor 462344.
+
+Każdy plik ma znanego pisarza, innych zmian brak. `ls -A ~/_diag | wc -l` = 1004 (bez zmian). md5 crontaba `418b6ec5c69fabd3ea3f6e65dcae3b64`, linie `_diag` 79, 82, 144 (bez zmian). `alert.state` `0 0 0 2026-12-21 0`. Monitor 462344 = pidfile, tunel 1826869 = pidfile na nasłuchu. Ostatnie wpisy `guard.log` (2026-12-18 12:08:12) i `railway_tunnel_guard.log` (2026-12-17 00:30:45) sprzed zadania. POTWIERDZONE.
+
+## 18. Utworzone na serwerze w części B
+
+- `~/scripts/chat/` (750): `railway_tunnel_guard.sh` (755), `railway_monitor_guard.sh` (755), `railway_monitor.php` (644), `railway_summary_mail.php` (644). Nieaktywne, cron ich nie woła.
+- `~/logs/divechat_railway/` (750): `railway_tunnel.pid`, `railway_tunnel.state`, `railway_tunnel_alert.state` (kopie `cp -p`), `railway_tunnel_guard.lock` (pusty, z testu alertu), `test_alert_T210.state` (stan testu alertu).
+- `~/_claude_files/chat/backup/CHAT-T-210_20261221/`: kopia z sekcji 13 (10 plików, `crontab_przed.txt` 600).
+- `~/_claude_files/chat/CHAT-T-210/` (dopisane do części A): `marker_krok5`, `marker_require`, `probe_scripts_chat`, `probe_logs_divechat_railway`, `require_harness.php`, `S2/railway_monitor.php` (mutant), `krok6_alert_test.log`, `krok6_fd_przed.txt`, `error_log_scripts_chat_krok6`, oraz dopisane linie w `error_log` (ostrzeżenia startowe PHP i fatal mutanta R1).
+
+## 19. Rozbieżności i znaleziska (część B)
+
+1. `rsync --chmod=755` w openrsync na Macu nie działa, mimo że `man` to opisuje. KROK 6 pkt 2 speca zakładał ustawienie trybu przy transferze. Zadziałało `--perms` z kontrolą `stat` źródła przed wysyłką i `stat -c %a` po. Kandydat na pułapkę w `_docs/44` (dowód: komunikat `rsync: --chmod=755: invalid argument`, openrsync protokół 29), do decyzji architekta w KROKU 10.
+2. Tag maili testowych `[TEST-CHAT-T-210]` zamiast `[TEST CHAT-T-210]` (sekcja 16).
+3. `php -l` albo dowolny PHP uruchomiony z cwd `~/scripts/chat` zostawia tam `error_log`, bo ten PHP ma względny `error_log` i ostrzeżenie startowe `session.gc_divisor`. Cron i guard startują z `HOME`, więc w pracy produkcyjnej to nie wystąpi (WYWNIOSKOWANE). Przy ręcznych pracach w tym katalogu: uruchamiać PHP z innego cwd.
+4. Do części C (KROK 8 pkt 5): w `~/logs/divechat_railway/` już jest `railway_tunnel_guard.lock` z mtime 09:15 z testu, więc kryterium „mtime odświeżany co minutę” trzeba mierzyć względem czasu przełączenia crona, a nie samego istnienia pliku.
+
+## 20. Commit części B
+
+(uzupełniane po commicie)
+
+═══ CHAT-T-210 · BACKEND · STOP-2 ═══
