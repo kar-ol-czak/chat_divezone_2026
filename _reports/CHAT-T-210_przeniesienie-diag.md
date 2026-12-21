@@ -371,6 +371,8 @@ Każdy plik ma znanego pisarza, innych zmian brak. `ls -A ~/_diag | wc -l` = 100
 
 ## 20. Commit części B
 
-(uzupełniane po commicie)
+- HEAD przed `a94dd4fb757e592599463a9764e6e1651e80e871`, commit raportu części B `5705fef3cd8024cbed31009badfcce790e35590a`, jeden plik (ten raport), bez zmiany trybu. Drzewo HEAD 983 pliki. POTWIERDZONE.
+- Push: `git rev-list HEAD..origin/main --count` = 0, `git push` OK, `origin/main` = `5705fef`. POTWIERDZONE.
+- Ten wpis z hashem idzie osobnym commitem `docs(CHAT-T-210): ...`.
 
 ═══ CHAT-T-210 · BACKEND · STOP-2 ═══
