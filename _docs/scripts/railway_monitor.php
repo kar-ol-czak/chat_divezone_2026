@@ -21,7 +21,9 @@ declare(strict_types=1);
  *   - dzienny digest 07:00 (railway_summary_mail.php) zachowany jako dowod dlugoterminowy
  *   - probe ZAPISU tylko na kluczu '__monitor_probe__' — NIE rusza danych produkcyjnych.
  *
- * Log: /home/divezone/_diag/railway_monitor_YYYYMMDD.log (dopisywany).
+ * Log: /home/divezone/logs/divechat_railway/railway_monitor_YYYYMMDD.log (dopisywany).
+ *   CHAT-T-210 (ADR-143): skrypt w /home/divezone/scripts/chat, stan i logi w /home/divezone/logs/divechat_railway.
+ *   Do 2026-12-21 skrypt, stan i logi lezaly w jednym katalogu ~/_diag (sciezka historyczna, CHAT-T-210).
  * Uruchomienie: pod nohup + cron-guard (railway_monitor_guard.sh) — patrz raport CHAT-T-108.
  *
  * CHAT-T-109 (anty-zawieszenie, incydent 29-06 cichy zgon o 23:33):
@@ -40,7 +42,7 @@ declare(strict_types=1);
  *     i cron-guard (prog swiezosci 60s) NIE uznal monitora za martwy podczas zrzutu
  *     (~100 s po dolozeniu mtr w CHAT-T-185, zmierzone na produkcji 2026-09-09 i 2026-09-10).
  *   - wpiete w START epizodu (>=ALERT_STREAK FAIL) i przy RECOVERY (trasa na starcie i koncu).
- *   - zrzut -> ~/_diag/incident_YYYYMMDD_HHMMSS.txt (jeden plik per epizod, timestamp startu).
+ *   - zrzut -> ~/logs/divechat_railway/incident_YYYYMMDD_HHMMSS.txt (jeden plik per epizod, timestamp startu).
  *   - pomiar OKNA niedostepnosci: od 1. FAIL epizodu do powrotu OK (kluczowa liczba dla Smarthost).
  *   - FAZA 1: tylko plik + istniejacy mail do Karola. BEZ wysylki SMTP do Smarthost (faza 2 pozniej).
  */
@@ -72,9 +74,13 @@ $MAX_EXEC_AFTER  = (string)ini_get('max_execution_time');
 $MAX_EXEC_SET_OK = ($MAX_EXEC_CALL !== false) && ($MAX_EXEC_AFTER === '0');
 
 $BASE = '/home/divezone/public_html/chat.divezone.pl';
-$DIAG = '/home/divezone/_diag';
+// CHAT-T-210 (ADR-143): kod i stan w osobnych katalogach.
+$SCRIPTS_DIR = '/home/divezone/scripts/chat';          // kod: wylacznie require maila ponizej
+$STATE_DIR   = '/home/divezone/logs/divechat_railway'; // logi doby, incydenty, baseline, flagi, smarthost_*
+// $DIAG zostaje nazwa zmiennej (krotki diff), ale wskazuje KATALOG STANU, nie skryptow.
+$DIAG = $STATE_DIR;
 require $BASE . '/vendor/autoload.php';
-require $DIAG . '/railway_summary_mail.php'; // definiuje railway_summary_send()
+require $SCRIPTS_DIR . '/railway_summary_mail.php'; // definiuje railway_summary_send()
 use DiveChat\Config;
 
 Config::load($BASE);
@@ -164,7 +170,8 @@ function tcp(string $host, int $port, int $tmo): array {
  * przez guard z CRONA i dziedziczy minimalny PATH:
  *     /proc/<pid>/environ zywego monitora  ->  PATH=/usr/bin:/bin      (2026-09-10)
  * a `mtr-packet` lezy w /usr/sbin (w /usr/bin go NIE MA). Efekt na produkcji:
- *     ~/_diag/mtr_baseline_20260909.txt  ->  "Failure to start mtr-packet: Invalid argument"
+ *     ~/_diag/mtr_baseline_20260909.txt (do 2026-12-21 sciezka _diag, CHAT-T-210)
+ *                                        ->  "Failure to start mtr-packet: Invalid argument"
  *                                            (oba przebiegi, caly blok 0 s)
  * Odtworzone para na parze, ta sama komenda, ten sam host:
  *     env -i PATH=/usr/bin:/bin           ...  -> Failure to start mtr-packet
@@ -202,7 +209,7 @@ function mtrCommands(string $target, int $port, int $cycles): string {
 /**
  * CHAT-T-185 — dobowy mtr ODNIESIENIA (stan zdrowy), bez maila i bez alertu.
  * Epizody sa rzadkie, wiec mtr z awarii nie ma z czym porownac. Leci w tle, pod wlasnym
- * flockiem, dopisuje do ~/_diag/mtr_baseline_YYYYMMDD.txt.
+ * flockiem, dopisuje do ~/logs/divechat_railway/mtr_baseline_YYYYMMDD.txt.
  */
 function captureMtrBaseline(string $diag, DateTimeZone $utc, string $target, int $port, int $cycles): string {
     $file = $diag . '/mtr_baseline_' . (new DateTime('now', $utc))->format('Ymd') . '.txt';
@@ -499,7 +506,8 @@ function parseIncidentForTicket(string $incidentFile): array {
  *      === mtr ICMP 66.33.22.230 (strata per hop) ===
  *      HOST: divezonededyk.smarthost.pl Loss%   Snt   Last   Avg  Best  Wrst StDev
  *        1.|-- 193.93.88.254               0.0%    20    0.1 ...
- *   PUSTY       (~/_diag/mtr_baseline_20260909.txt, linie 7-11 — to przeszlo STARA bramke):
+ *   PUSTY       (~/_diag/mtr_baseline_20260909.txt, do 2026-12-21 sciezka _diag, CHAT-T-210;
+ *                linie 7-11 — to przeszlo STARA bramke):
  *      === mtr ICMP 66.33.22.230 (strata per hop) ===
  *      /usr/sbin/mtr: Failure to start mtr-packet: Invalid argument
  *
@@ -809,7 +817,7 @@ $okStreak = 0; $alertActive = false; $lastAlertTs = 0.0; $episodeInfo = '';
 // CHAT-T-119 — pomiar okna + plik incydentu per epizod
 $firstFailW = null;      // DateTime 1. FAIL biezacej serii (reset przy pelnym OK) — start okna niedostepnosci
 $episodeStartW = null;   // zamrozony start okna epizodu (kopia $firstFailW w chwili alertu)
-$incidentFile = '';      // ~/_diag/incident_YYYYMMDD_HHMMSS.txt biezacego epizodu
+$incidentFile = '';      // ~/logs/divechat_railway/incident_YYYYMMDD_HHMMSS.txt biezacego epizodu
 // CHAT-T-185 — maile do smarthosta czekaja, az zrzut w tle dopisze oba mtr (wysylka opozniona).
 // KOLEJKA, nie pojedynczy slot: dwa epizody pod rzad nie moga sie nadpisac i zgubic maila.
 $pendingTickets = smarthostLoadPending($DIAG);   // przetrwaly restart monitora

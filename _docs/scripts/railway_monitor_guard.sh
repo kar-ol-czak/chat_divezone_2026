@@ -5,13 +5,16 @@
 #   2) CICHY ZGON: proces ZYJE, ale ZAMARL na wiszacym polaczeniu i nie loguje (incydent 29-06,
 #      monitor 2340898 wisial 46 min w ps, log stal). Wykrywane po SWIEZOSCI logu (mtime > 60s).
 # Idempotentny: proces zyje I log swiezy (<60s) -> nic nie rob.
-# CHAT-T-209: caly guard dziala pod flock (railway_monitor_guard.lock w $DIAG). Drugi guard,
+# CHAT-T-209: caly guard dziala pod flock (railway_monitor_guard.lock w $STATE_DIR). Drugi guard,
 #   ktory zastanie blokade zajeta, konczy sie exit 0 bez wpisu. Blad samej blokady = wpis
 #   "BLAD blokady" w guard.log i exit 1. Monitor startuje z 9>&- (nie dziedziczy blokady).
-# Cron co 1 min:
-#   * * * * * /home/divezone/_diag/railway_monitor_guard.sh >> /home/divezone/_diag/guard.log 2>&1
+# Cron co 1 min (CHAT-T-210, ADR-143: skrypt w SCRIPTS_DIR, log w STATE_DIR):
+#   * * * * * /home/divezone/scripts/chat/railway_monitor_guard.sh >> /home/divezone/logs/divechat_railway/guard.log 2>&1
+# Do 2026-12-21 skrypty, stan i logi lezaly w jednym katalogu ~/_diag (sciezka historyczna, CHAT-T-210).
 set -u
-DIAG=/home/divezone/_diag
+# CHAT-T-210 (ADR-143): kod (monitor PHP) w SCRIPTS_DIR, pid, lock, logi i nohup.out w STATE_DIR.
+SCRIPTS_DIR=/home/divezone/scripts/chat
+STATE_DIR=/home/divezone/logs/divechat_railway
 # CHAT-T-190: binarka przypieta na sztywno. NIE wracac do `command -v ea-php84`:
 # pod cronem PATH rozstrzyga na /usr/bin/ea-php84 = php-cgi (SAPI cgi-fcgi,
 # max_execution_time 30, nie zna nawet -r). Patrz _docs/44, sekcja PULAPKI.
@@ -21,9 +24,9 @@ if [ ! -x "$PHP" ]; then
         if [ -x "$cand" ]; then PHP="$cand"; break; fi
     done
 fi
-SCRIPT="$DIAG/railway_monitor.php"
-PIDFILE="$DIAG/railway_monitor.pid"
-OUT="$DIAG/monitor_nohup.out"
+SCRIPT="$SCRIPTS_DIR/railway_monitor.php"
+PIDFILE="$STATE_DIR/railway_monitor.pid"
+OUT="$STATE_DIR/monitor_nohup.out"
 STALE_S=60   # log starszy niz to = ZAMARCIE (interwal 5s -> 60s = 12 brakujacych cykli, pewny sygnal)
 
 # --- CHAT-T-209: blokada, jeden guard naraz ---
@@ -34,7 +37,7 @@ STALE_S=60   # log starszy niz to = ZAMARCIE (interwal 5s -> 60s = 12 brakujacyc
 # Nie wolno powtorzyc cichego exit 0 z railway_tunnel_guard.sh (nieudane exec 9> nie przerywa
 # basha, flock na zamknietym fd zwraca 65, CHAT-T-208 sekcja 3.2).
 # Zajety lock rozpoznajemy po kodzie -E (LOCK_BUSY_RC), kazdy inny niezerowy kod to blad.
-LOCKFILE="$DIAG/railway_monitor_guard.lock"
+LOCKFILE="$STATE_DIR/railway_monitor_guard.lock"
 FLOCK=/usr/bin/flock
 LOCK_BUSY_RC=10   # flock -E: kod "zajete", poza zakresem kodow bledow flocka (sysexits 64-78)
 if [ ! -x "$FLOCK" ]; then
@@ -59,7 +62,7 @@ now=$(date +%s)
 
 # --- swiezosc logu: najnowszy plik po MTIME (odporne na granice polnocy: jak monitor nie
 #     wszedl w nowy dzien, najnowszy log to wczorajszy i jego mtime bedzie stary) ---
-newest_log=$(ls -1t "$DIAG"/railway_monitor_*.log 2>/dev/null | head -1)
+newest_log=$(ls -1t "$STATE_DIR"/railway_monitor_*.log 2>/dev/null | head -1)
 if [ -n "$newest_log" ]; then
     mtime=$(stat -c %Y "$newest_log" 2>/dev/null || echo 0)
     age=$(( now - mtime ))

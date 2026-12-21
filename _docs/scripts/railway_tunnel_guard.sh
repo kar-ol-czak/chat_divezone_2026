@@ -18,8 +18,9 @@
 #                                                   kolejne restarty najwyzej co CEL_RETRY_S
 # Martwe lacze bez ruchu wykrywa sam ssh (ServerAliveInterval*ServerAliveCountMax = 30 s) i konczy
 # proces, a guard w nastepnej minucie widzi ODMOWA.
-# Cron co 1 min:
-#   * * * * * /home/divezone/_diag/railway_tunnel_guard.sh >> /home/divezone/_diag/railway_tunnel_guard.log 2>&1
+# Cron co 1 min (CHAT-T-210, ADR-143: skrypt w SCRIPTS_DIR, log w STATE_DIR):
+#   * * * * * /home/divezone/scripts/chat/railway_tunnel_guard.sh >> /home/divezone/logs/divechat_railway/railway_tunnel_guard.log 2>&1
+# Do 2026-12-21 skrypt, stan i log lezaly w jednym katalogu ~/_diag (sciezka historyczna, CHAT-T-210).
 #
 # CHAT-T-196 — alert mailowy (logika naprawcza bez zmian, alert ocenia WYNIK przebiegu):
 #   przebieg zdrowy = sonda OK albo restart w tym przebiegu zakonczony OK; kazdy inny = nie-OK.
@@ -39,17 +40,19 @@ SSH=/usr/bin/ssh
 FLOCK=/usr/bin/flock
 TIMEOUT=/usr/bin/timeout
 
-DIAG=/home/divezone/_diag
+# CHAT-T-210 (ADR-143): pliki stanu, pid, lock, wyjscie ssh i log w katalogu stanu.
+# Skrypt sam lezy w /home/divezone/scripts/chat (SCRIPTS_DIR), ale nie potrzebuje tej sciezki w kodzie.
+STATE_DIR=/home/divezone/logs/divechat_railway
 KEY=/home/divezone/.ssh/id_ed25519_railway_tunnel
 KNOWN_HOSTS=/home/divezone/.ssh/known_hosts
 REMOTE=karlsenconsultng@s81.mydevil.net
 LISTEN_HOST=127.0.0.1          # WYLACZNIE loopback, nigdy 0.0.0.0
 LISTEN_PORT=14368
 TARGET=switchback.proxy.rlwy.net:14368   # musi byc identyczne z permitopen w authorized_keys na s81
-PIDFILE="$DIAG/railway_tunnel.pid"
-STATEFILE="$DIAG/railway_tunnel.state"
-LOCKFILE="$DIAG/railway_tunnel_guard.lock"
-SSH_OUT="$DIAG/railway_tunnel_ssh.out"
+PIDFILE="$STATE_DIR/railway_tunnel.pid"
+STATEFILE="$STATE_DIR/railway_tunnel.state"
+LOCKFILE="$STATE_DIR/railway_tunnel_guard.lock"
+SSH_OUT="$STATE_DIR/railway_tunnel_ssh.out"
 PROBE_S=5          # czas na odpowiedz Postgresa przez tunel (RTT smarthost->Railway przez s81 ~0,1 s)
 START_WAIT_S=20    # ile czekamy po starcie ssh na pierwsza poprawna sonde
 CEL_RETRY_S=600    # przy uznanym CEL milczacym: restart tunelu najwyzej co 10 min
@@ -58,13 +61,13 @@ CEL_RETRY_S=600    # przy uznanym CEL milczacym: restart tunelu najwyzej co 10 m
 ALERT_AFTER_S=${ALERT_AFTER_S:-300}          # nie-OK nieprzerwanie tyle sekund -> ALARM
 ALERT_REPEAT_S=${ALERT_REPEAT_S:-21600}      # przypomnienie w trwajacym epizodzie najwczesniej co 6 h
 ALERT_MAX_PER_DAY=${ALERT_MAX_PER_DAY:-6}    # twardy limit wszystkich maili straznika na dobe
-ALERT_STATE=${ALERT_STATE:-$DIAG/railway_tunnel_alert.state}
+ALERT_STATE=${ALERT_STATE:-$STATE_DIR/railway_tunnel_alert.state}
 ALERT_ENV_FILE=${ALERT_ENV_FILE:-/home/divezone/public_html/chat.divezone.pl/.env}
 ALERT_SENDMAIL=${ALERT_SENDMAIL:-/usr/sbin/sendmail}
 ALERT_HEALTH_URL=${ALERT_HEALTH_URL:-https://chat.divezone.pl/api/health}
 ALERT_SUBJECT_TAG=${ALERT_SUBJECT_TAG:-}     # np. "[TEST CHAT-T-196]"
 ALERT_TEST_PROBE=${ALERT_TEST_PROBE:-}       # tryb testowy: wynik zamiast sondy, bez naprawy
-GUARD_LOG="$DIAG/railway_tunnel_guard.log"   # cel przekierowania z crona
+GUARD_LOG="$STATE_DIR/railway_tunnel_guard.log"   # cel przekierowania z crona
 CURL=/usr/bin/curl
 RESTART_RESULT=""  # wynik restart() w biezacym przebiegu: OK|CEL|START_FAIL
 
@@ -320,7 +323,7 @@ alert_check() {
 # Tryb testowy alertu (CHAT-T-196): bez sondy i bez naprawy, tunel produkcyjny nietkniety.
 # Wymaga osobnego ALERT_STATE, zeby test nie mieszal w epizodzie produkcyjnym.
 if [ -n "$ALERT_TEST_PROBE" ]; then
-    if [ "$ALERT_STATE" = "$DIAG/railway_tunnel_alert.state" ]; then
+    if [ "$ALERT_STATE" = "$STATE_DIR/railway_tunnel_alert.state" ]; then
         log "alert: ALERT_TEST_PROBE wymaga osobnego ALERT_STATE, test przerwany"
         exit 0
     fi

@@ -5,7 +5,12 @@ declare(strict_types=1);
  * Uzywany trojako:
  *  - require'owany przez railway_monitor.php (wysylka in-process o 07:00, fallback=false)
  *  - uruchamiany bezposrednio przez cron 07:05 (fallback=true)
- *  - uruchamiany recznie z --dry-run YYYYMMDD [diagDir] (tylko stdout, bez maila i bez flagi)
+ *  - uruchamiany recznie z --dry-run YYYYMMDD [katalog_stanu] (tylko stdout, bez maila i bez flagi)
+ *
+ * CHAT-T-210 (ADR-143): skrypt w /home/divezone/scripts/chat, katalog stanu (logi doby, incydenty,
+ * flagi) w RAILWAY_SUMMARY_STATE_DIR = /home/divezone/logs/divechat_railway. Obie sciezki CLI
+ * (cron i domyslna dry-run) biora ja z tej jednej stalej. Do 2026-12-21 obie byly zaszyte jako
+ * ~/_diag (sciezka historyczna, CHAT-T-210).
  *
  * CHAT-T-182 (2026-09-03) — raport byl martwy od 2026-06-29, dwa niezalezne bledy:
  *  1) parser szukal pola `railway_pg`, ktore CHAT-T-108 rozbil na pg_select1/pg_settings/
@@ -23,10 +28,16 @@ declare(strict_types=1);
  *  3) (w railway_monitor.php) nazwa pliku logu bierze sie z tego samego znacznika,
  *     ktory idzie w pole WAW linii — cykl przez polnoc nie ucieka do pliku D+1.
  *
- * Dedup: flaga /home/divezone/_diag/mail_sent_YYYYMMDD.flag, gdzie YYYYMMDD to doba
+ * Dedup: flaga /home/divezone/logs/divechat_railway/mail_sent_YYYYMMDD.flag, gdzie YYYYMMDD to doba
  * RAPORTOWANA (nie dzien wysylki) — dzieki temu sciezka in-process (07:00) i cron (07:05)
  * dalej deduplikuja sie wzajemnie. Brak logu raportowanej doby = NO-OP.
  */
+
+// === CHAT-T-210 (ADR-143): katalog stanu dla wejscia CLI (cron 07:05 i domyslny dry-run). ===
+// Monitor podaje swoj katalog jawnie w railway_summary_send(), wiec ta stala go nie dotyczy.
+if (!defined('RAILWAY_SUMMARY_STATE_DIR')) {
+    define('RAILWAY_SUMMARY_STATE_DIR', '/home/divezone/logs/divechat_railway');
+}
 
 // === Progi oceny (CHAT-T-183). Nazwane stale, nie liczby wsrod kodu. ===
 // Guard `defined`, bo plik bywa require'owany (monitor) i uruchamiany bezposrednio (cron).
@@ -675,14 +686,14 @@ if (!function_exists('railway_summary_send')) {
 if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__FILE__)) {
     $waw = new DateTimeZone('Europe/Warsaw');
 
-    // --dry-run YYYYMMDD [diagDir] — tylko stdout: bez maila, bez flagi, bez sprawdzania flagi.
+    // --dry-run YYYYMMDD [katalog_stanu] — tylko stdout: bez maila, bez flagi, bez sprawdzania flagi.
     if (($argv[1] ?? '') === '--dry-run') {
         $date = $argv[2] ?? '';
         if (!preg_match('/^\d{8}$/', $date)) {
-            fwrite(STDERR, "uzycie: railway_summary_mail.php --dry-run YYYYMMDD [katalog_diag]\n");
+            fwrite(STDERR, "uzycie: railway_summary_mail.php --dry-run YYYYMMDD [katalog_stanu, domyslnie " . RAILWAY_SUMMARY_STATE_DIR . "]\n");
             exit(2);
         }
-        $diagDir = $argv[3] ?? '/home/divezone/_diag';
+        $diagDir = $argv[3] ?? RAILWAY_SUMMARY_STATE_DIR;
         $r = railway_summary_build($diagDir, $waw, $date, true);
         $day = substr($date, 0, 4) . '-' . substr($date, 4, 2) . '-' . substr($date, 6, 2);
         fwrite(STDOUT, "[DRY-RUN] doba {$day} | katalog {$diagDir} | status=" . ($r['status'] === 'ok' ? 'ok (mail NIE wyslany, flaga NIE tworzona)' : $r['status']) . "\n");
@@ -695,6 +706,6 @@ if (PHP_SAPI === 'cli' && isset($argv[0]) && realpath($argv[0]) === realpath(__F
     }
 
     $to = 'k.susicki@divezone.pl, k.susicki@gmail.com';
-    $status = railway_summary_send('/home/divezone/_diag', $waw, $to, true);
+    $status = railway_summary_send(RAILWAY_SUMMARY_STATE_DIR, $waw, $to, true);
     fwrite(STDOUT, '[railway_summary_mail] ' . (new DateTime('now', $waw))->format('Y-m-d H:i:s') . " status=" . $status . "\n");
 }
