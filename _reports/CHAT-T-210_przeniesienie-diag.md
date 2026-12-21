@@ -269,6 +269,8 @@ Po pierwszym „deployuj” (część B, nieaktywna): pomiar warunków wejścia 
 
 ## 12. Commit
 
-(uzupełniane po commicie)
+- HEAD przed `485a51580fa76bcc06881f4809ef821fc6d15152`, commit części A `16dd19cf00fc9d4295491f618af816e67321b447` (`CHAT-T-210 backend: skrypty railway na SCRIPTS_DIR i STATE_DIR, bez _diag (ADR-143)`), 6 plików: 4 skrypty, `_docs/21_STATUS_PROJEKTU.md`, ten raport. `git diff --cached --summary` bez `mode change` (tylko `create mode 100644` raportu), `git ls-files -s` obu `.sh` po commicie 100755. Drzewo HEAD 983 pliki. POTWIERDZONE.
+- Push: `git rev-list HEAD..origin/main --count` = 0, `git push` OK, `origin/main` = `16dd19c`. POTWIERDZONE.
+- Ten wpis z hashem idzie osobnym commitem `docs(CHAT-T-210): ...`.
 
 ═══ CHAT-T-210 · BACKEND · STOP-1 ═══
